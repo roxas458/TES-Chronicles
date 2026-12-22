@@ -1,0 +1,33 @@
+#pragma once
+#include "world/RuntimeWorld.hpp"
+#include "content/Dialogue.hpp"
+#include "core/SaveFile.hpp"
+#include "Technology.hpp"
+namespace lost_dwemer {
+class Session {
+public:
+ chronicles::RuntimeWorld world;
+ chronicles::Character character;
+ chronicles::Inventory bag;
+ chronicles::Magic magic;
+ chronicles::Dialogue dialogue;
+ chronicles::Variables story{{"stage",0},{"allegiance",0},{"side",0}};
+ chronicles::Vec2 player;
+ std::vector<Technology> technologies;
+ int facing=2;
+ bool moving=false;
+ unsigned actorTicks{},minuteTicks{},attackCooldown{};
+ bool initialize(const chronicles::Pack&,const chronicles::Character&,std::string& error);
+ Technology& tech(){return technologies.at(world.activeIndex());}
+ const Technology& tech()const{return technologies.at(world.activeIndex());}
+ bool travel(std::size_t);
+ void step(chronicles::Vec2 motion,bool allowMotion);
+ bool near(float x,float y,float range=48)const;
+ chronicles::Variables conditions()const;
+ bool choose(std::size_t option);
+ bool save(const std::filesystem::path&,std::string& error)const;
+ bool load(const std::filesystem::path&,std::string& error);
+ bool write(std::ostream&)const;
+ bool read(std::istream&);
+};
+}

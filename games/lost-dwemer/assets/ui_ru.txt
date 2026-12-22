@@ -1,0 +1,13 @@
+new=Новая игра [N]
+continue=Продолжить [L]
+exit=Выход [Esc]
+create=Создание персонажа
+begin=Начать путешествие
+back=Назад
+inventory=Инвентарь
+journal=Журнал
+map=Карта мира
+dialogue=Совет мастера
+resonator=Тональный резонатор
+controls=Управление
+close=Закрыть

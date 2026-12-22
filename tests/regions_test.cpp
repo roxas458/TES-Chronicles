@@ -1,2 +1,4 @@
 #include "world/Regions.hpp"
-int main(){chronicles::Regions r;chronicles::Tilemap m;chronicles::Population p;if(r.enter(-1,"",m,p)||r.enter(4,"",m,p)||r.enter(1,"nonexistent/",m,p)||r.current!=0)return 1;return 0;}
+#include <fstream>
+#include <sstream>
+int main(int argc,char** argv){using namespace chronicles; if(argc<2)return 1;std::string dir=argv[1];if(!dir.empty()&&dir.back()!='/')dir+='/';Regions r;Tilemap m;Population p;std::ifstream f(dir+regionFiles[0]);if(!m.load(f))return 2;p.initialize(m);if(!p.greet(1))return 3;for(int i=1;i<4;++i)if(!r.enter(i,dir,m,p))return 4;p.advance(m,10);r.advanceInactive(dir,p.minute);std::stringstream out;if(!r.write(out,p))return 5;Regions restored;if(!restored.read(out,dir)||restored.current!=3||restored.populations[0].reputation!=1||restored.populations[0].minute!=p.minute)return 6;if(!r.enter(0,dir,m,p)||p.reputation!=1)return 7;if(r.enter(-1,dir,m,p)||r.enter(4,dir,m,p)||r.enter(1,"nonexistent/",m,p)||r.current!=0)return 8;return 0;}

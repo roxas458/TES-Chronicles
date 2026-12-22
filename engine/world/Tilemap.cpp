@@ -16,6 +16,7 @@ char Tilemap::at(int x,int y) const {
  return rows_[y][x];
 }
 bool Tilemap::blocked(float x,float y,float r) const {
+ if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(r)||r<0||r>128||x<0||y<0||x>=width()*32.f||y>=height()*32.f)return true;
  for(int ty=int(std::floor((y-r)/32));ty<=int(std::floor((y+r)/32));++ty)
  for(int tx=int(std::floor((x-r)/32));tx<=int(std::floor((x+r)/32));++tx)
  if(at(tx,ty)=='#'||at(tx,ty)=='m') return true;

@@ -1,2 +1,51 @@
-# Desktop prototype 0.2.0
-Install CMake, C++20 and SDL3 development libraries. Configure with `cmake -S . -B build`, build with `cmake --build build --config Release`, test with `ctest --test-dir build -C Release --output-on-failure`. Assets are copied beside the executable. WASD moves, Escape exits. A basic touch input prototype is included; mobile packaging is not implemented. Optional floor.bmp is loaded if present; otherwise procedural colors are used. No automated builds.
+# Manual build guide
+
+## Standard CMake (C++20 and SDL3 3.2.0)
+
+CMake 3.20+, a C++20 compiler and SDL3 development package are required for the SDL apps.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/SDL3
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+For offline SDL source, pass `-DCHRONICLES_SDL_SOURCE=/path/to/SDL-release-3.2.0`.
+Use `-DCHRONICLES_BUILD_GAME=OFF` for headless tests and pack checker without SDL.
+
+Windows Visual Studio 2022 x64:
+
+```powershell
+cmake -S . -B build-win -A x64 -DCMAKE_PREFIX_PATH=C:/SDL3
+cmake --build build-win --config Release
+ctest --test-dir build-win -C Release --output-on-failure
+```
+
+Copy `SDL3.dll` and any compiler runtime DLLs beside each EXE. Preserve the generated assets directory. CMake configuration is supplied but the current build environment had no CMake binary; the actual validation used the manual driver below.
+
+## Manual compiler driver (tested)
+
+Headless Linux:
+
+```sh
+python3 tools/manual_build.py --build build-release --jobs 4
+python3 tools/manual_build.py --build build-debug --debug --sanitize --jobs 4
+```
+
+This compiles every engine/game-rule source, runs native regressions and validates both content packs. No downloads or CI.
+
+Windows cross-build from Linux:
+
+```sh
+python3 tools/manual_build.py --build build-win --windows \
+  --compiler /path/to/llvm-mingw/bin/x86_64-w64-mingw32-clang++ \
+  --sdl-include /path/to/SDL/include --sdl-library /path/to/libSDL3.dll.a
+```
+
+The build used the previously supplied SDL3 3.2.0 Windows runtime and corresponding SDL source headers, with an import library generated from the DLL export table. Copy matching SDL3.dll, libc++.dll and libunwind.dll (and licenses) beside each game. Result is a Windows x64 PE binary. The sample is in its own folder.
+
+`lost_dwemer.exe --validate` validates content without opening a game window; `--smoke` opens the menu and exits after eight frames. Actual runtime testing on Windows, touch hardware and gamepad hardware must still be done by a tester.
+
+## Mobile
+
+The core has no platform graphics dependencies. SDL handles the presentation layer and basic touch/gamepad input. Android Gradle/NDK and iOS Xcode packaging, signing and real-device validation are not implemented. APK and IPA are not part of this release.

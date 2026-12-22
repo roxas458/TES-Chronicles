@@ -1,0 +1,72 @@
+TES CHRONICLES — DEVELOPMENT CONTEXT
+Version: 0.12.0
+Project: TES Chronicles / The Lost Dwemer
+Language: C++20 | SDL3 3.2.0 | desktop first, Android/iOS later
+Repository: https://github.com/roxas458/TES-Chronicles
+
+PURPOSE
+Build a reusable original 2D RPG engine for a series of games. The Lost Dwemer
+is the first adventure, inspired by ancient fantasy engineering; retain original
+story/content and do not copy proprietary game art, audio or levels.
+
+HISTORY
+0.1–0.9: technical prototypes for world, tilemaps, RPG, inventory, NPC,
+magic/technology, encounters, story and multi-region travel.
+0.10: headless stability and region population persistence; initial SDL3 build.
+0.11: local original pixel graphics and UI improvements; source ZIP was the
+basis for this update (repository had 0.10 before integration).
+0.12: modular runtime + content pack, revised graphical app and independent
+Lantern Isle sample. C++20 remains the only production engine language.
+Python tools are optional content/build tools. Manual builds, no GitHub Actions.
+
+CURRENT IMPLEMENTATION
+- chronicles_engine: fixed step 60 Hz, collision substeps, camera, lightweight
+  generational render entities, A* and schedule-driven population, regional
+  independent state, common clock, versioned inventory and save serialization,
+  data-defined item catalog, dialogue predicates/assignments, locale dictionary,
+  validated co-op input packet codec.
+- chronicles_sdl: SDL3 resources/texture atlas, depth sorting, ambient lights,
+  HUD/widgets, bitmap text, optional procedural audio, input abstraction.
+- lost_dwemer_rules: Session, Technology, global quest variables + regional
+  technology, legacy RPG integration.
+- games/lost-dwemer: four original 48x30 maps, unique regional citizen rosters,
+  menu, character creator, inventory, travel, journal, dialogues, resonator,
+  health/magicka/stamina, equipment, trade, magic, encounters.
+- games/second-demo: Lantern Isle visual example with 2 unrelated maps, 4 item
+  definitions and 2 citizen templates; directly links the same engine.
+- shared/assets: font atlas and light texture.
+- tools: pack validator, map CLI editor, asset/map generators, manual build.
+- docs: architecture/build/content pack guides and third-party notices.
+
+BUILD AND TEST
+Standard CMake config is available; manual compiler driver was used in the
+current environment. Run python3 tools/manual_build.py --build build-release.
+Debug UBSan: python3 tools/manual_build.py --build build-debug --debug --sanitize.
+Windows build: see docs/BUILD.md; LLVM-MinGW x64 and matching SDL3 3.2.0 DLL.
+16 headless tests plus both pack validation/roundtrip checks.
+Windows EXEs were cross-compiled; Windows runtime/UI hardware tests not performed.
+
+SAVE FORMAT
+0.12 uses CHRONICLES_SESSION version 2, at SDL pref path Chronicles/LostDwemer/
+chronicles-0.12.sav. Full region states, absolute clock, character, stable item
+IDs, magic timers, quest variables and technology. Backup .bak after second
+save. Old 0.11 saves are intentionally not loaded; they remain untouched.
+Do not change format without version bump/migration and malformed-save tests.
+
+IMPORTANT LIMITATIONS
+Engine is not a complete ECS; existing character, spell, actor and old Story
+rules are partly Lost Dwemer-specific for compatibility. World maps are cached
+in memory and small, not asynchronous streamed chunks. Inventory has two
+equipment slots, local ground stock, not individual dropped-world entities.
+Dialogue uses a limited declarative rule interpreter, not Lua. Text rendering
+supports Latin/Cyrillic; UI localization is partial. Audio is procedural.
+Co-op protocol only; ENet transport, server, prediction and synchronization
+remain unimplemented. Android/iOS packages and device validation are future work.
+Lantern Isle is an engineering sample, not the next full game in the series.
+
+NEXT DEVELOPMENT PRIORITY
+0.13: actual Windows playtesting and polish, richer world interaction and
+quest content, migration of legacy game-specific rules out of the reusable API,
+asynchronous streaming only when needed. Test keyboard/mouse and save/reload.
+Then implement transport-backed 2-player co-op and real Android/iOS build
+targets as separate stages. Keep engine stable and preserve original assets.

@@ -1,0 +1,4 @@
+token|Harbor token|0|1|-1
+coat|Sailcloth coat|3|8|0
+lantern|Moon lantern|2|15|1
+seed|Silver seed|1|2|-1

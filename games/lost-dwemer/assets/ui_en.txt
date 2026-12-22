@@ -1,0 +1,13 @@
+new=New journey [N]
+continue=Continue [L]
+exit=Exit [Esc]
+create=Create your traveler
+begin=Begin journey
+back=Back
+inventory=Inventory
+journal=Journal
+map=World travel
+dialogue=Artisan's council
+resonator=Tonal resonator
+controls=Controls
+close=Close

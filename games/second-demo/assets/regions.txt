@@ -1,0 +1,2 @@
+harbor|Lantern Harbor|harbor.map|ash|80|80
+garden|Moon Garden|garden.map|bronze|48|48

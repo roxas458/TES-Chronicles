@@ -1,0 +1,6 @@
+coin|Resdayn coin|0|1|-1
+robe|Linen robe|2|12|0
+armor|Artificer cuirass|15|90|0
+blade|Bronze blade|5|35|1
+tool|Artisan tool|3|20|1
+gear|Brass gear|1|5|-1
