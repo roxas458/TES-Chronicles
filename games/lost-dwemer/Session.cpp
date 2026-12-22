@@ -45,16 +45,28 @@ bool Session::initialize(const Pack& pack,const Character& created,std::string& 
 }
 bool Session::travel(std::size_t region){if(character.health<=0||region>=world.count())return false;if(!world.enter(region,player))return false;moving=false;return true;}
 bool Session::near(float x,float y,float range)const{return std::hypot(player.x-x,player.y-y)<range;}
-void Session::step(Vec2 input,bool allowMotion){
+void Session::stepWorld(Vec2 target){
  magic.tick();if(attackCooldown>0)--attackCooldown;
  auto& r=world.active();
- if(++actorTicks>=60){actorTicks=0;r.actor.advance(r.map,{int(player.x/32),int(player.y/32)});if(near(r.actor.position.x*32.f+16,r.actor.position.y*32.f+16,40))r.actor.contact(character,magic);}
- if(++minuteTicks>=120){minuteTicks=0;world.advance(1);}
- moving=false;if(character.health<=0)return;
- if(allowMotion){Vec2 p=moveWithCollision(r.map,player,input,120.f,1.f/60);moving=p.x!=player.x||p.y!=player.y;player=p;
-  if(moving)facing=std::abs(input.x)>std::abs(input.y)?(input.x>0?1:3):(input.y>0?2:0);
+ if(++actorTicks>=60){
+  actorTicks=0;r.actor.advance(r.map,{int(target.x/32),int(target.y/32)});
+  if(std::hypot(target.x-(r.actor.position.x*32.f+16),target.y-(r.actor.position.y*32.f+16))<40)
+   r.actor.contact(character,magic);
  }
- character.tick(1.f/60,moving);
+ if(++minuteTicks>=120){minuteTicks=0;world.advance(1);}
+}
+bool Session::moveAvatar(Vec2& pos,int& direction,Vec2 input)const{
+ if(character.health<=0)return false;
+ auto next=moveWithCollision(world.active().map,pos,input,120.f,1.f/60);
+ if(next.x==pos.x&&next.y==pos.y)return false;
+ pos=next;
+ direction=std::abs(input.x)>std::abs(input.y)?(input.x>0?1:3):(input.y>0?2:0);
+ return true;
+}
+void Session::step(Vec2 input,bool allowMotion){
+ stepWorld(player);
+ moving=allowMotion&&moveAvatar(player,facing,input);
+ if(character.health>0)character.tick(1.f/60,moving);
 }
 int Session::guildFavor()const{
  return (story.at("allegiance")==1) + 2*story.at("survey") + (story.at("ending")==1||story.at("ending")==3);

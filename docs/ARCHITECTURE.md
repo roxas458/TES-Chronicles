@@ -1,4 +1,4 @@
-# Engine architecture (0.14.0)
+# Engine architecture (0.15.0)
 
 ```
 engine/
@@ -10,7 +10,7 @@ engine/
   platform/      keyboard, SDL gamepad and preliminary touch
   ui/            reusable panels, text, buttons and bars
   audio/         SDL procedural ambience and cues
-  net/           versioned transport-neutral command codec
+  net/           input command codec, framed nonblocking TCP transport
 games/
   lost-dwemer/   game-specific session, UI, story/technology, content
   second-demo/   Lantern Isle, independent SDL program + content
@@ -28,10 +28,18 @@ tests/           legacy and new regressions
 - The lightweight render ECS uses generation-checked handles, component data, and stable Y ordering. It is not a full gameplay ECS. The existing game uses transient render entities; gameplay remains in explicit typed simulation state.
 - Data files use stable item, pack and region IDs. The Lost Dwemer retains the first six legacy item indexes because its technology and actor rules use them. New games may use arbitrary catalogs up to 256 records, with currency first.
 - World state is initialized for every region. All residents progress on the same integer game clock, even when a region is inactive. Maps are small and cached by value; large-world asynchronous streaming/eviction is not yet implemented.
-- Movement uses fixed 60 Hz simulation and collision substeps. UI overlays prevent movement; simulation continues during overlays.
+- Movement uses fixed 60 Hz simulation and collision substeps. UI overlays prevent local movement. The solo pause screen stops the simulation; a co-op host continues the game while any player opens a menu.
 - Render and input are separate from save state. Textures are cached per renderer and freed before SDL renderer destruction.
 - Save format 3 includes pack identity, player, stable-ID inventory, every region's NPC state, containers, merchant, ground stock, actor, global time, magic, game story and technology. Restore uses a candidate session and commits only after validation. A temp file is written before the previous save is rotated to .bak. Session v2 imports use the four historical regions and initialize the new locations, shop stock and faction flags. New-format loads do not restock merchants. Save v1 import is not implemented.
-- Networking currently supports a fixed-size, little-endian, version-checked command packet and replay/tick-window validation. No transport, connection, server, client prediction or multiplayer gameplay exists yet.
+- Network play is optional. Solo mode opens no socket. The host alone runs simulation and persists the shared expedition. Each physical avatar has independent position/facing, but quest and resource changes are serialized by the host. Actions are checked against the originating connection slot, the active-region epoch, distance and current game rules.
+
+## 0.15 expedition protocol
+
+`engine/net/LanTransport` handles nonblocking IPv4 TCP on Winsock/POSIX. Frames have a 4-byte big-endian size (1–65,536 bytes); read/write quotas, bounded queues and timeouts limit frame processing. No SDL code or worker thread owns the socket. Ordered/reliable delivery was chosen for small trusted parties, not low-latency competitive multiplayer.
+
+`PartyNet` requires the same TES-COOP/1 protocol and a stamp of gameplay data (a compatibility check, not authentication). The host assigns socket-bound slots 1–3; the local host is 0. Clients send the existing versioned 16-byte input command with sequence/tick gating, or a sequenced action scoped to the current region epoch. They do not submit coordinates, saves, item totals or quest flags. The host advances the existing fixed 60 Hz simulation exactly once and broadcasts poses at 20 Hz. Guests render smoothed poses without predicting gameplay. Validated world snapshots are sent upon join, after actions and once per simulated second. The host resets stale movement and frees a dropped player's slot. Joining again restores the shared campaign and spawns beside the host, not at a remembered guest position.
+
+The host uses a separate atomic party checkpoint in session-v3 format; solo v2 imports and v3 saves are unchanged. Guest state is transient. Joining/hosting does not change solo save files. A graceful host exit saves a living expedition; it does not overwrite the last living checkpoint after incapacitation.
 
 ## 0.14 visual pass
 

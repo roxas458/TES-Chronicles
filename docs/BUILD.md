@@ -46,6 +46,14 @@ The previous 0.12 Windows build used the previously supplied SDL3 3.2.0 Windows 
 
 `lost_dwemer.exe --validate` validates content without opening a game window; `--smoke` opens the menu and exits after eight frames. Actual runtime testing on Windows, touch hardware and gamepad hardware must still be done by a tester.
 
+## Checking the interface
+
+`lost_dwemer --capture-ui menu menu.bmp 1280 720` captures the title screen, and `lost_dwemer --capture-ui inventory bag-ru.bmp 1024 768 ru` captures the Russian inventory. The optional Python-driven `interface_capture` CTest checks all twelve unique screens on the real SDL renderer, a second language and a non-widescreen viewport without needing a GPU.
+
+## Checking co-op
+
+In a CMake build with Python 3, `ctest -R "transport_test|coop_world_test|party_process_test" --output-on-failure` runs the framed-socket, authority and multi-process checks. The last starts independent child processes over IPv4 loopback; a fifth player and a mismatched content pack must be rejected. For manual testing run the normal SDL executable in multiple windows (host once, then join `127.0.0.1`); to test a real LAN or VPN, run identical builds on separate machines and join the host's private IPv4. Windows links its built-in Winsock 2 library, not a new game DLL.
+
 ## Mobile
 
 The core has no platform graphics dependencies. SDL handles the presentation layer and basic touch/gamepad input. Android Gradle/NDK and iOS Xcode packaging, signing and real-device validation are not implemented. APK and IPA are not part of this release.

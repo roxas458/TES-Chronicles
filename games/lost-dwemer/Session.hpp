@@ -22,6 +22,10 @@ public:
  const Technology& tech()const{return technologies.at(world.activeIndex());}
  bool travel(std::size_t);
  void step(chronicles::Vec2 motion,bool allowMotion);
+ // Single-player and co-op share the same fixed-step rules. Advance global
+ // timers once, but collide and orient each independent physical avatar.
+ void stepWorld(chronicles::Vec2 actorTarget);
+ bool moveAvatar(chronicles::Vec2& pos,int& direction,chronicles::Vec2 input)const;
  bool near(float x,float y,float range=48)const;
  chronicles::Variables conditions()const;
  int guildFavor()const;

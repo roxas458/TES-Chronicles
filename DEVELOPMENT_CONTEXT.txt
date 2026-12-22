@@ -1,5 +1,5 @@
 TES CHRONICLES — DEVELOPMENT CONTEXT
-Version: 0.14.0
+Version: 0.15.0
 Project: TES Chronicles / The Lost Dwemer
 Language: C++20 | SDL3 3.2.0 | desktop first, Android/iOS later
 Repository: https://github.com/roxas458/TES-Chronicles
@@ -22,6 +22,7 @@ Lantern Isle sample. C++20 remains the only production engine language.
 0.14: Atmospheric HD Pixel Art. Original 64px sheets at the existing world scale,
 per-region atmosphere, connected wall shading, low-FX toggle and cached minimaps.
 No save schema or gameplay rule changes.
+0.15.0 adds host-authoritative direct-IPv4 co-op for 2–4, a separate host checkpoint, and a redesigned solo/party interface. See README and docs/ARCHITECTURE.md for authority and protocol limits.
 Python tools are optional content/build tools. Manual builds, no GitHub Actions.
 
 CURRENT IMPLEMENTATION
@@ -29,11 +30,11 @@ CURRENT IMPLEMENTATION
   generational render entities, A* and schedule-driven population, regional
   independent state, common clock, versioned inventory and save serialization,
   data-defined item catalog, dialogue predicates/assignments, locale dictionary,
-  validated co-op input packet codec.
+  validated co-op input packet codec and bounded TCP transport.
 - chronicles_sdl: SDL3 resources/texture atlas, depth sorting, ambient lights,
   HUD/widgets, bitmap text, optional procedural audio, input abstraction.
 - lost_dwemer_rules: Session, Technology, global quest variables + regional
-  technology, legacy RPG integration.
+  technology, legacy RPG integration, party authority, and co-op replication.
 - games/lost-dwemer: six original maps, regional shops and citizen rosters,
   menu, character creator, inventory, travel, journal, dialogues, resonator,
   health/magicka/stamina, equipment, trade, magic, encounters.
@@ -47,7 +48,7 @@ BUILD AND TEST
 CMake Release with SDL 3.2.0 was validated on Linux. For headless builds, Run python3 tools/manual_build.py --build build-release.
 Debug UBSan: python3 tools/manual_build.py --build build-debug --debug --sanitize.
 Windows build: see docs/BUILD.md; LLVM-MinGW x64 and matching SDL3 3.2.0 DLL.
-17 headless C++ tests plus the demo pack validation/roundtrip CTest.
+See CTest for solo, rendering, transport, party authority and multiprocess regressions.
 The earlier 0.12 Windows EXEs were cross-compiled; validate each new Windows build independently.
 
 SAVE FORMAT
@@ -64,13 +65,11 @@ in memory and small, not asynchronous streamed chunks. Inventory has two
 equipment slots, local ground stock, not individual dropped-world entities.
 Dialogue uses a limited declarative rule interpreter, not Lua. Text rendering
 supports Latin/Cyrillic; UI localization is partial. Audio is procedural.
-Co-op protocol only; ENet transport, server, prediction and synchronization
-remain unimplemented. Android/iOS packages and device validation are future work.
+Co-op targets trusted IPv4 LANs/VPNs; no matchmaking, automatic NAT traversal, host migration, independent inventories or dedicated server. Android/iOS packages and device validation are future work.
 Lantern Isle is an engineering sample, not the next full game in the series.
 
 NEXT DEVELOPMENT PRIORITY
-After 0.13: actual Windows playtesting and polish, richer world interaction and
+Next: actual multi-computer Windows playtesting and polish, richer world interaction and
 quest content, migration of legacy game-specific rules out of the reusable API,
 asynchronous streaming only when needed. Test keyboard/mouse and save/reload.
-Then implement transport-backed 2-player co-op and real Android/iOS build
-targets as separate stages. Keep engine stable and preserve original assets.
+Test multi-machine and mixed-latency expeditions before extending the protocol. Keep engine stable and preserve original assets.
