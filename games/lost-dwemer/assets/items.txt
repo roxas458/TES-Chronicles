@@ -4,3 +4,15 @@ armor|Artificer cuirass|15|90|0
 blade|Bronze blade|5|35|1
 tool|Artisan tool|3|20|1
 gear|Brass gear|1|5|-1
+ash_cloak|Ashland cloak|3|24|0
+scholar_robe|Scholar robe|2|35|0
+bronze_mail|Bronze mail|12|75|0
+survey_rod|Survey rod|4|28|1
+artisan_hammer|Artisan hammer|4|32|1
+resonance_crystal|Resonance crystal|1|45|-1
+copper_ingot|Copper ingot|3|12|-1
+ash_salt|Ash salt|1|8|-1
+scrib_root|Scrib root|1|6|-1
+archive_tablet|Archive tablet|2|30|-1
+linen_roll|Linen roll|1|9|-1
+quartz|Quartz fragment|1|14|-1
