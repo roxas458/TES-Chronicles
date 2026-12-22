@@ -7,6 +7,7 @@
 #include <fstream>
 #include <string>
 #include "rpg/Character.hpp"
+#include "rpg/Inventory.hpp"
 #include "world/Npc.hpp"
 int main(int,char**) {
  if(!SDL_Init(SDL_INIT_VIDEO))return 1;
@@ -22,6 +23,8 @@ int main(int,char**) {
  else {
  auto* floor=resources.load(base+"assets/floor.bmp");
  chronicles::Character character; character.initialize();
+ chronicles::Inventory bag,chest,merchant,ground; int selected=0; bool inventoryOpen=false; std::string notice;
+ auto resetItems=[&](){bag={};chest={};merchant={};ground={};bag.add(chronicles::Item::Coin,100);bag.add(chronicles::Item::Robe,1);chest.add(chronicles::Item::Gear,4);merchant.add(chronicles::Item::Armor,1);merchant.add(chronicles::Item::Tool,2);}; resetItems();
  int screen=0,field=0,facing=0; bool editing=false;
  const chronicles::Npc npc{1,"Dwemer artisan",160,80};
  char* pref=SDL_GetPrefPath("Chronicles","LostDwemer"); std::string savepath=pref?std::string(pref)+"character.sav":""; SDL_free(pref);
@@ -37,7 +40,7 @@ int main(int,char**) {
  auto key=e.key.key;
  if(screen==0){
  if(key==SDLK_N){screen=1;field=0;}
- if(key==SDLK_L&&!savepath.empty()){std::ifstream in(savepath);float a,b;chronicles::Character loaded;if(chronicles::load(in,loaded,a,b)&&!map.blocked(a,b)){character=loaded;x=a;y=b;screen=2;}}
+ if(key==SDLK_L&&!savepath.empty()){std::ifstream in(savepath);float a,b;chronicles::Character loaded;chronicles::Inventory ib,ic,im,ig;if(chronicles::load(in,loaded,a,b)&&!map.blocked(a,b)){in>>std::ws;bool ok=in.eof();if(ok){resetItems();}else if(chronicles::readInventory(in,ib)&&chronicles::readInventory(in,ic)&&chronicles::readInventory(in,im)&&chronicles::readInventory(in,ig)){bag=ib;chest=ic;merchant=im;ground=ig;ok=true;}if(ok){character=loaded;x=a;y=b;screen=2;inventoryOpen=false;}}}
  if(key==SDLK_ESCAPE)running=false;
  }else if(screen==1){
  if(key==SDLK_ESCAPE){SDL_StopTextInput(window);editing=false;screen=0;}
@@ -45,10 +48,24 @@ int main(int,char**) {
  else if(key==SDLK_UP)field=(field+5)%6;
  else if(key==SDLK_DOWN)field=(field+1)%6;
  else if(key==SDLK_LEFT||key==SDLK_RIGHT){int d=key==SDLK_RIGHT?1:-1;auto cycle=[d](int& v,int n){v=(v+d+n)%n;};if(field==1)cycle(character.race,int(chronicles::races.size()));if(field==2)cycle(character.gender,int(chronicles::genders.size()));if(field==3)cycle(character.profession,int(chronicles::classes.size()));if(field==4)cycle(character.origin,int(chronicles::origins.size()));}
- else if(key==SDLK_RETURN){if(field==0){editing=true;SDL_StartTextInput(window);}if(field==5&&!character.name.empty()){character.initialize();x=y=80;screen=2;}}
+ else if(key==SDLK_RETURN){if(field==0){editing=true;SDL_StartTextInput(window);}if(field==5&&!character.name.empty()){character.initialize();resetItems();inventoryOpen=false;x=y=80;screen=2;}}
  }else{
- if(key==SDLK_ESCAPE)screen=0;
- if(key==SDLK_F5&&!savepath.empty()){std::ofstream out(savepath);chronicles::save(out,character,x,y);}
+ if(key==SDLK_ESCAPE){if(inventoryOpen)inventoryOpen=false;else screen=0;}
+ if(key==SDLK_I)inventoryOpen=!inventoryOpen;
+ if(key==SDLK_F5&&!savepath.empty()){std::ofstream out(savepath);bool ok=chronicles::save(out,character,x,y);out<<'\n';ok=ok&&chronicles::writeInventory(out,bag)&&chronicles::writeInventory(out,chest)&&chronicles::writeInventory(out,merchant)&&chronicles::writeInventory(out,ground);notice=ok?"Saved":"Save failed";}
+ if(inventoryOpen){
+ using namespace chronicles;
+ if(key==SDLK_UP)selected=(selected+5)%6;
+ if(key==SDLK_DOWN)selected=(selected+1)%6;
+ Item item=static_cast<Item>(selected);bool near=std::hypot(x-160,y-80)<48;
+ if(key==SDLK_E)notice=bag.equip(item)?"Equipment changed":"Cannot equip";
+ if(key==SDLK_G)notice=transfer(bag,ground,item,1)?"Dropped":"Cannot drop";
+ if(key==SDLK_P)notice=transfer(ground,bag,item,1)?"Picked up":"Cannot pick up";
+ if(key==SDLK_T)notice=near&&transfer(chest,bag,item,1)?"Taken":"Container unavailable or empty";
+ if(key==SDLK_R)notice=near&&transfer(bag,chest,item,1)?"Stored":"Cannot store";
+ if(key==SDLK_B)notice=near&&purchase(bag,merchant,item,1)?"Purchased":"Cannot purchase";
+ if(key==SDLK_V)notice=near&&purchase(merchant,bag,item,1)?"Sold":"Cannot sell";
+ }
  }
  }
  if(e.type==SDL_EVENT_FINGER_DOWN&&!touch){touch=true;finger=e.tfinger.fingerID;}
@@ -60,7 +77,7 @@ int main(int,char**) {
  float dx=float(k[SDL_SCANCODE_D])-float(k[SDL_SCANCODE_A])+tx,dy=float(k[SDL_SCANCODE_S])-float(k[SDL_SCANCODE_W])+ty;
  float len=std::hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
  auto now=SDL_GetTicksNS();acc+=std::min(double(now-previous)/1e9,.25);previous=now;
- while(acc>=1./60){if(screen==2){float ox=x,oy=y;if(!map.blocked(x+dx*2,y))x+=dx*2;if(!map.blocked(x,y+dy*2))y+=dy*2;character.tick(1.f/60,x!=ox||y!=oy);if(len>.01f)facing=std::abs(dx)>std::abs(dy)?(dx>0?1:3):(dy>0?2:0);}acc-=1./60;++ticks;}
+ while(acc>=1./60){if(screen==2&&!inventoryOpen){float ox=x,oy=y;if(!map.blocked(x+dx*2,y))x+=dx*2;if(!map.blocked(x,y+dy*2))y+=dy*2;character.tick(1.f/60,x!=ox||y!=oy);if(len>.01f)facing=std::abs(dx)>std::abs(dy)?(dx>0?1:3):(dy>0?2:0);}acc-=1./60;++ticks;}
  float cx=std::clamp(x-320,0.f,std::max(0.f,map.width()*32.f-640)),cy=std::clamp(y-180,0.f,std::max(0.f,map.height()*32.f-360));
  SDL_SetRenderDrawColor(renderer,15,13,12,255);SDL_RenderClear(renderer);
  auto label=[&](float a,float b,const std::string& str){SDL_SetRenderDrawColor(renderer,235,215,170,255);SDL_RenderDebugText(renderer,a,b,str.c_str());};
@@ -87,6 +104,16 @@ int main(int,char**) {
  auto bar=[&](float yy,float v,float max,Uint8 red,Uint8 green,Uint8 blue){SDL_FRect bg{10,yy,100,7};SDL_SetRenderDrawColor(renderer,35,35,35,255);SDL_RenderFillRect(renderer,&bg);bg.w=100*std::clamp(v/max,0.f,1.f);SDL_SetRenderDrawColor(renderer,red,green,blue,255);SDL_RenderFillRect(renderer,&bg);};
  bar(320,character.health,character.endurance*2.f,190,50,45);bar(332,character.magicka,character.intelligence*2.f,50,100,200);bar(344,character.stamina,character.endurance*2.f,65,170,80);
  label(125,344,"F5 Save | Esc Menu | Athletics "+std::to_string(character.skill[0]));
+ if(inventoryOpen){
+ SDL_FRect panel{30,25,580,285};SDL_SetRenderDrawColor(renderer,35,27,19,255);SDL_RenderFillRect(renderer,&panel);
+ label(45,40,"INVENTORY | Weight "+std::to_string(bag.weight())+"/"+std::to_string(bag.capacity));
+ label(45,60,"Item                  Bag  Chest Shop Ground");
+ for(int i=0;i<6;++i){std::string name=chronicles::catalog[i].name;name.resize(20,' ');label(45,80+i*20,(i==selected?"> ":"  ")+name);label(235,80+i*20,std::to_string(bag.counts[i]));label(275,80+i*20,std::to_string(chest.counts[i]));label(325,80+i*20,std::to_string(merchant.counts[i]));label(375,80+i*20,std::to_string(ground.counts[i]));if(bag.equipped[0]==i||bag.equipped[1]==i)label(440,80+i*20,"Equipped");}
+ label(45,205,"E Equip | G Drop | P Pick up | I Close");
+ label(45,225,"Near artisan: T Take | R Store | B Buy | V Sell");
+ label(45,245,"Price: "+std::to_string(chronicles::catalog[selected].price));
+ label(45,270,notice);
+ }
  SDL_RenderPresent(renderer);SDL_Delay(1);
  }
  }
