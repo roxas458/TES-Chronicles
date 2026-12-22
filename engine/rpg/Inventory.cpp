@@ -21,7 +21,7 @@ bool readInventory(std::istream& in,Inventory& a){
  Inventory t(a.definitions);std::string magic;int version;
  if(!(in>>magic>>version>>t.capacity)||magic!="INVENTORY"||(version!=1&&version!=2)||t.capacity<0||t.capacity>10000)return false;
  if(version==1){if(t.counts.size()!=6)return false;for(auto& n:t.counts)if(!(in>>n)||n<0||n>10000)return false;}
- else{std::size_t n;std::unordered_set<int> seen;if(!(in>>n)||n!=t.counts.size())return false;
+ else{std::size_t n;std::unordered_set<int> seen;if(!(in>>n)||n>t.counts.size())return false;
   for(std::size_t k=0;k<n;++k){std::string id;int count;if(!(in>>id>>count)||count<0||count>10000)return false;int i=t.index(id);if(i<0||!seen.insert(i).second)return false;t.counts[i]=count;}
  }
  if(t.weight()>t.capacity)return false;
