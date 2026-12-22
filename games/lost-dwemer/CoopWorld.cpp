@@ -39,13 +39,22 @@ Vec2 joinPosition(const Session& s,int slot){
 }
 
 void CoopWorld::reset(Session& s){
- avatars={};avatars[0]={true,s.player,s.facing,false};s.moving=false;
+ avatars={};players={};
+ players[0]={s.character,s.bag,s.magic,s.attackCooldown};
+ avatars[0]={true,s.player,s.facing,false};s.moving=false;
 }
 bool CoopWorld::add(Session& s,int slot){
  if(slot<=0||slot>=seats||!avatars[0].present||avatars[slot].present)return false;
+ PlayerState state;
+ state.character=s.character;
+ state.character.name="Traveler "+std::to_string(slot+1);
+ state.character.initialize();
+ state.inventory=Inventory(s.world.pack().items);
+ if(!state.inventory.add(Item::Coin,100)||!state.inventory.add(Item::Robe,1))return false;
+ players[slot]=std::move(state);
  avatars[slot]={true,joinPosition(s,slot),s.facing,false};return true;
 }
-void CoopWorld::remove(int slot){if(slot>0&&slot<seats)avatars[slot]={};}
+void CoopWorld::remove(int slot){if(slot>0&&slot<seats){avatars[slot]={};players[slot]=PlayerState{};}}
 
 void CoopWorld::tick(Session& s,const std::array<Vec2,4>& motion){
  if(!avatars[0].present)return;
