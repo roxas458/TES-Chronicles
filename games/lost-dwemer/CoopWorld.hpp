@@ -1,5 +1,6 @@
 #pragma once
 #include "Session.hpp"
+#include "rpg/PlayerState.hpp"
 #include <array>
 namespace lost_dwemer {
 struct PartyAvatar {
@@ -14,6 +15,8 @@ enum class PartyAction { Choose,Tune,Encounter,Spell,Item,Brew,Enchant,Travel,Gr
 class CoopWorld {
 public:
  std::array<PartyAvatar,4> avatars{};
+ // Staging storage for independent RPG state; legacy actions still use Session.
+ std::array<chronicles::PlayerState,4> players{};
  void reset(Session&);
  bool add(Session&,int slot);
  void remove(int slot);
