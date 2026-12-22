@@ -10,6 +10,8 @@
 #include "rpg/Inventory.hpp"
 #include "world/Npc.hpp"
 #include "world/Population.hpp"
+#include "rpg/Magic.hpp"
+#include "Technology.hpp"
 int main(int,char**) {
  if(!SDL_Init(SDL_INIT_VIDEO))return 1;
  SDL_Window* window=nullptr; SDL_Renderer* renderer=nullptr;
@@ -23,6 +25,7 @@ int main(int,char**) {
  if(!map.load(file)){SDL_Log("Cannot load complex.map");result=2;}
  else {
  auto* floor=resources.load(base+"assets/floor.bmp");
+ chronicles::Magic magic; lost_dwemer::Technology tech;
  chronicles::Population population; population.initialize(map); unsigned worldTicks=0;
  chronicles::Character character; character.initialize();
  chronicles::Inventory bag,chest,merchant,ground; int selected=0; bool inventoryOpen=false; std::string notice;
@@ -42,7 +45,7 @@ int main(int,char**) {
  auto key=e.key.key;
  if(screen==0){
  if(key==SDLK_N){screen=1;field=0;}
- if(key==SDLK_L&&!savepath.empty()){std::ifstream in(savepath);float a,b;chronicles::Character loaded;chronicles::Inventory ib,ic,im,ig;if(chronicles::load(in,loaded,a,b)&&!map.blocked(a,b)){in>>std::ws;bool ok=in.eof();if(ok){resetItems();}else if(chronicles::readInventory(in,ib)&&chronicles::readInventory(in,ic)&&chronicles::readInventory(in,im)&&chronicles::readInventory(in,ig)){bag=ib;chest=ic;merchant=im;ground=ig;ok=true;}if(ok){in>>std::ws;chronicles::Population restored;restored.initialize(map);if(in.eof()||restored.read(in,map)){population=std::move(restored);worldTicks=0;character=loaded;x=a;y=b;screen=2;inventoryOpen=false;}}}}
+ if(key==SDLK_L&&!savepath.empty()){std::ifstream in(savepath);float a,b;chronicles::Character loaded;chronicles::Inventory ib,ic,im,ig;if(chronicles::load(in,loaded,a,b)&&!map.blocked(a,b)){in>>std::ws;bool ok=in.eof();if(ok){resetItems();}else if(chronicles::readInventory(in,ib)&&chronicles::readInventory(in,ic)&&chronicles::readInventory(in,im)&&chronicles::readInventory(in,ig)){bag=ib;chest=ic;merchant=im;ground=ig;ok=true;}if(ok){in>>std::ws;chronicles::Population restored;restored.initialize(map);if(in.eof()||restored.read(in,map)){in>>std::ws;lost_dwemer::Technology loadedTech;if(in.eof()||loadedTech.read(in)){tech=loadedTech;magic={};population=std::move(restored);worldTicks=0;character=loaded;x=a;y=b;screen=2;inventoryOpen=false;}}}}}
  if(key==SDLK_ESCAPE)running=false;
  }else if(screen==1){
  if(key==SDLK_ESCAPE){SDL_StopTextInput(window);editing=false;screen=0;}
@@ -50,12 +53,20 @@ int main(int,char**) {
  else if(key==SDLK_UP)field=(field+5)%6;
  else if(key==SDLK_DOWN)field=(field+1)%6;
  else if(key==SDLK_LEFT||key==SDLK_RIGHT){int d=key==SDLK_RIGHT?1:-1;auto cycle=[d](int& v,int n){v=(v+d+n)%n;};if(field==1)cycle(character.race,int(chronicles::races.size()));if(field==2)cycle(character.gender,int(chronicles::genders.size()));if(field==3)cycle(character.profession,int(chronicles::classes.size()));if(field==4)cycle(character.origin,int(chronicles::origins.size()));}
- else if(key==SDLK_RETURN){if(field==0){editing=true;SDL_StartTextInput(window);}if(field==5&&!character.name.empty()){character.initialize();resetItems();population.initialize(map);worldTicks=0;inventoryOpen=false;x=y=80;screen=2;}}
+ else if(key==SDLK_RETURN){if(field==0){editing=true;SDL_StartTextInput(window);}if(field==5&&!character.name.empty()){character.initialize();resetItems();population.initialize(map);magic={};tech={};worldTicks=0;inventoryOpen=false;x=y=80;screen=2;}}
  }else{
  if(key==SDLK_ESCAPE){if(inventoryOpen)inventoryOpen=false;else screen=0;}
  if(key==SDLK_I)inventoryOpen=!inventoryOpen;
+ if(!inventoryOpen){
+ if(key==SDLK_1||key==SDLK_2||key==SDLK_3)notice=magic.cast(character,static_cast<chronicles::Spell>(key==SDLK_1?0:key==SDLK_2?1:2))?"Spell cast":"Insufficient magicka";
+ if(std::hypot(x-240,y-80)<48){
+ if(key==SDLK_4||key==SDLK_5||key==SDLK_6){tech.tune(key==SDLK_4?0:key==SDLK_5?1:2);notice=tech.unlocked?"Resonance achieved":"Resonator adjusted";}
+ if(key==SDLK_7)notice=tech.brew(bag,character)?"Restored health":"Alchemy unavailable";
+ if(key==SDLK_8)notice=tech.enchant(bag)?"Item attuned":"Attunement unavailable";
+ }
+ }
  if(key==SDLK_F&&!inventoryOpen){int id=0;float best=48;for(auto& c:population.citizens){float d=std::hypot(x-(c.position.x*32+16),y-(c.position.y*32+16));if(d<best){best=d;id=c.id;}}if(id&&population.greet(id)){for(auto& c:population.citizens)if(c.id==id)notice=c.name+" ("+c.profession+"): Greetings, traveler."; }else notice="No citizen nearby";}
- if(key==SDLK_F5&&!savepath.empty()){std::ofstream out(savepath);bool ok=chronicles::save(out,character,x,y);out<<'\n';ok=ok&&chronicles::writeInventory(out,bag)&&chronicles::writeInventory(out,chest)&&chronicles::writeInventory(out,merchant)&&chronicles::writeInventory(out,ground);out<<'\n';ok=ok&&population.write(out);notice=ok?"Saved":"Save failed";}
+ if(key==SDLK_F5&&!savepath.empty()){std::ofstream out(savepath);bool ok=chronicles::save(out,character,x,y);out<<'\n';ok=ok&&chronicles::writeInventory(out,bag)&&chronicles::writeInventory(out,chest)&&chronicles::writeInventory(out,merchant)&&chronicles::writeInventory(out,ground);out<<'\n';ok=ok&&population.write(out)&&tech.write(out);notice=ok?"Saved":"Save failed";}
  if(inventoryOpen){
  using namespace chronicles;
  if(key==SDLK_UP)selected=(selected+5)%6;
@@ -80,7 +91,7 @@ int main(int,char**) {
  float dx=float(k[SDL_SCANCODE_D])-float(k[SDL_SCANCODE_A])+tx,dy=float(k[SDL_SCANCODE_S])-float(k[SDL_SCANCODE_W])+ty;
  float len=std::hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
  auto now=SDL_GetTicksNS();acc+=std::min(double(now-previous)/1e9,.25);previous=now;
- while(acc>=1./60){if(screen==2){if(++worldTicks>=120){population.advance(map,1);worldTicks=0;}}if(screen==2&&!inventoryOpen){float ox=x,oy=y;if(!map.blocked(x+dx*2,y))x+=dx*2;if(!map.blocked(x,y+dy*2))y+=dy*2;character.tick(1.f/60,x!=ox||y!=oy);if(len>.01f)facing=std::abs(dx)>std::abs(dy)?(dx>0?1:3):(dy>0?2:0);}acc-=1./60;++ticks;}
+ while(acc>=1./60){if(screen==2){magic.tick();if(++worldTicks>=120){population.advance(map,1);worldTicks=0;}}if(screen==2&&!inventoryOpen){float ox=x,oy=y;if(!map.blocked(x+dx*2,y))x+=dx*2;if(!map.blocked(x,y+dy*2))y+=dy*2;character.tick(1.f/60,x!=ox||y!=oy);if(len>.01f)facing=std::abs(dx)>std::abs(dy)?(dx>0?1:3):(dy>0?2:0);}acc-=1./60;++ticks;}
  float cx=std::clamp(x-320,0.f,std::max(0.f,map.width()*32.f-640)),cy=std::clamp(y-180,0.f,std::max(0.f,map.height()*32.f-360));
  SDL_SetRenderDrawColor(renderer,15,13,12,255);SDL_RenderClear(renderer);
  auto label=[&](float a,float b,const std::string& str){SDL_SetRenderDrawColor(renderer,235,215,170,255);SDL_RenderDebugText(renderer,a,b,str.c_str());};
@@ -104,7 +115,11 @@ int main(int,char**) {
  if(len>.01f){SDL_FRect foot{x-cx-5+float(ticks/8%2)*7,y-cy+6,4,4};SDL_SetRenderDrawColor(renderer,90,60,30,255);SDL_RenderFillRect(renderer,&foot);}
  for(const auto& citizen:population.citizens){SDL_FRect body{citizen.position.x*32.f+9-cx,citizen.position.y*32.f+9-cy,14,14};if(citizen.faction=="Dwemer Guild")SDL_SetRenderDrawColor(renderer,180,125,65,255);else SDL_SetRenderDrawColor(renderer,170,165,90,255);SDL_RenderFillRect(renderer,&body);}
  label(10,10,"Time "+std::to_string(population.minute/60)+":"+ (population.minute%60<10?"0":"")+std::to_string(population.minute%60)+" | Reputation "+std::to_string(population.reputation));
- label(10,24,"F - Greet nearby citizen");
+ label(10,24,"F Greet | 1-3 Magic | 4-6 Tune | 7 Alchemy | 8 Attune");
+ SDL_FRect resonator{230-cx,70-cy,20,20};SDL_SetRenderDrawColor(renderer,tech.unlocked?80:180,tech.unlocked?210:120,60,255);SDL_RenderFillRect(renderer,&resonator);
+ if(tech.automaton){SDL_FRect bot{260-cx,80-cy,14,14};SDL_SetRenderDrawColor(renderer,200,170,70,255);SDL_RenderFillRect(renderer,&bot);}
+ if(std::hypot(x-240,y-80)<48)label(10,52,"Tones "+std::to_string(tech.tones[0])+"/"+std::to_string(tech.tones[1])+"/"+std::to_string(tech.tones[2])+" | Target 1/3/2");
+ if(magic.ward||magic.insight)label(10,66,"Active magical effect");
  if(!inventoryOpen)label(10,38,notice);
  SDL_FRect n{npc.x-cx-7,npc.y-cy-7,14,14};SDL_SetRenderDrawColor(renderer,120,165,180,255);SDL_RenderFillRect(renderer,&n);
  SDL_FRect direction{x-cx-2+(facing==1?7.f:facing==3?-7.f:0.f),y-cy-2+(facing==2?7.f:facing==0?-7.f:0.f),4,4};SDL_SetRenderDrawColor(renderer,255,240,180,255);SDL_RenderFillRect(renderer,&direction);
