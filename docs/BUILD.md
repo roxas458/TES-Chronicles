@@ -1,2 +1,2 @@
-# Desktop prototype
-Install CMake, a C++20 compiler and SDL3 development libraries with an SDL3 CMake package. Configure with `cmake -S . -B build`, build with `cmake --build build --config Release`, and test with `ctest --test-dir build -C Release --output-on-failure`. Run lost_dwemer (location depends on generator). WASD moves the placeholder; Escape exits. Mobile packaging is not yet available. No automated builds are configured.
+# Desktop prototype 0.2.0
+Install CMake, C++20 and SDL3 development libraries. Configure with `cmake -S . -B build`, build with `cmake --build build --config Release`, test with `ctest --test-dir build -C Release --output-on-failure`. Assets are copied beside the executable. WASD moves, Escape exits. A basic touch input prototype is included; mobile packaging is not implemented. Optional floor.bmp is loaded if present; otherwise procedural colors are used. No automated builds.
