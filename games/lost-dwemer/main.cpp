@@ -1,6 +1,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include "world/Tilemap.hpp"
+#include "world/Regions.hpp"
 #include "graphics/Resources.hpp"
 #include <algorithm>
 #include <cmath>
@@ -30,7 +31,7 @@ int main(int,char**) {
  auto* floor=resources.load(base+"assets/floor.bmp");
  chronicles::Story story; std::ifstream questFile(base+"assets/quests.txt"); story.load(questFile);
  std::vector<std::string> dialogue; std::ifstream dialogueFile(base+"assets/dialogue.txt"); std::string line; while(std::getline(dialogueFile,line)){if(!line.empty()&&line.back()=='\r')line.pop_back();dialogue.push_back(line);}
- bool journal=false, talking=false;
+ bool journal=false, talking=false, worldMap=false; chronicles::Regions regions;
  chronicles::Actor actor; unsigned actorTicks=0; int actionCooldown=0;
  chronicles::Magic magic; lost_dwemer::Technology tech;
  chronicles::Population population; population.initialize(map); unsigned worldTicks=0;
@@ -63,6 +64,8 @@ int main(int,char**) {
  else if(key==SDLK_RETURN){if(field==0){editing=true;SDL_StartTextInput(window);}if(field==5&&!character.name.empty()){character.initialize();resetItems();population.initialize(map);magic={};tech={};actor={};story.allegiance=story.stage=0;story.sideDone=false;journal=talking=false;actorTicks=0;actionCooldown=0;worldTicks=0;inventoryOpen=false;x=y=80;screen=2;}}
  }else{
  if(key==SDLK_ESCAPE){if(talking||journal){talking=journal=false;}else if(inventoryOpen)inventoryOpen=false;else screen=0;}
+ if(key==SDLK_M){worldMap=!worldMap;inventoryOpen=journal=talking=false;continue;}
+ if(worldMap){int id=key==SDLK_1?0:key==SDLK_2?1:key==SDLK_3?2:key==SDLK_4?3:-1;if(id>=0&&regions.enter(id,base+"assets/",map,population)){x=y=80;worldMap=false;notice=chronicles::regionNames[id];}if(key==SDLK_ESCAPE)worldMap=false;continue;}
  if(key==SDLK_J){journal=!journal;talking=false;inventoryOpen=false;}
  if(key==SDLK_H&&std::hypot(x-160,y-80)<48){talking=!talking;journal=false;inventoryOpen=false;}
  if(talking){
@@ -84,7 +87,8 @@ int main(int,char**) {
  }
  }
  if(key==SDLK_F&&!inventoryOpen){int id=0;float best=48;for(auto& c:population.citizens){float d=std::hypot(x-(c.position.x*32+16),y-(c.position.y*32+16));if(d<best){best=d;id=c.id;}}if(id&&population.greet(id)){for(auto& c:population.citizens)if(c.id==id)notice=c.name+" ("+c.profession+"): Greetings, traveler."; }else notice="No citizen nearby";}
- if(key==SDLK_F5&&!savepath.empty()){std::ofstream out(savepath);bool ok=chronicles::save(out,character,x,y);out<<'\n';ok=ok&&chronicles::writeInventory(out,bag)&&chronicles::writeInventory(out,chest)&&chronicles::writeInventory(out,merchant)&&chronicles::writeInventory(out,ground);out<<'\n';ok=ok&&population.write(out)&&tech.write(out)&&actor.write(out)&&story.write(out);notice=ok?"Saved":"Save failed";}
+ if(key==SDLK_F5&&regions.current!=0)notice="Return to complex to save";
+ if(key==SDLK_F5&&regions.current==0&&!savepath.empty()){std::ofstream out(savepath);bool ok=chronicles::save(out,character,x,y);out<<'\n';ok=ok&&chronicles::writeInventory(out,bag)&&chronicles::writeInventory(out,chest)&&chronicles::writeInventory(out,merchant)&&chronicles::writeInventory(out,ground);out<<'\n';ok=ok&&population.write(out)&&tech.write(out)&&actor.write(out)&&story.write(out);notice=ok?"Saved":"Save failed";}
  if(inventoryOpen){
  using namespace chronicles;
  if(key==SDLK_UP)selected=(selected+5)%6;
@@ -109,7 +113,7 @@ int main(int,char**) {
  float dx=float(k[SDL_SCANCODE_D])-float(k[SDL_SCANCODE_A])+tx,dy=float(k[SDL_SCANCODE_S])-float(k[SDL_SCANCODE_W])+ty;
  float len=std::hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
  auto now=SDL_GetTicksNS();acc+=std::min(double(now-previous)/1e9,.25);previous=now;
- while(acc>=1./60){if(screen==2){magic.tick();if(actionCooldown>0)--actionCooldown;if(++actorTicks>=60){actorTicks=0;actor.advance(map,{int(x/32),int(y/32)});if(std::hypot(x-(actor.position.x*32+16),y-(actor.position.y*32+16))<40)actor.contact(character,magic);}if(++worldTicks>=120){population.advance(map,1);worldTicks=0;}}if(screen==2&&!inventoryOpen&&!journal&&!talking&&character.health>0){float ox=x,oy=y;if(!map.blocked(x+dx*2,y))x+=dx*2;if(!map.blocked(x,y+dy*2))y+=dy*2;character.tick(1.f/60,x!=ox||y!=oy);if(len>.01f)facing=std::abs(dx)>std::abs(dy)?(dx>0?1:3):(dy>0?2:0);}acc-=1./60;++ticks;}
+ while(acc>=1./60){if(screen==2){magic.tick();if(actionCooldown>0)--actionCooldown;if(++actorTicks>=60){actorTicks=0;actor.advance(map,{int(x/32),int(y/32)});if(std::hypot(x-(actor.position.x*32+16),y-(actor.position.y*32+16))<40)actor.contact(character,magic);}if(++worldTicks>=120){population.advance(map,1);worldTicks=0;}}if(screen==2&&!worldMap&&!inventoryOpen&&!journal&&!talking&&character.health>0){float ox=x,oy=y;if(!map.blocked(x+dx*2,y))x+=dx*2;if(!map.blocked(x,y+dy*2))y+=dy*2;character.tick(1.f/60,x!=ox||y!=oy);if(len>.01f)facing=std::abs(dx)>std::abs(dy)?(dx>0?1:3):(dy>0?2:0);}acc-=1./60;++ticks;}
  float cx=std::clamp(x-320,0.f,std::max(0.f,map.width()*32.f-640)),cy=std::clamp(y-180,0.f,std::max(0.f,map.height()*32.f-360));
  SDL_SetRenderDrawColor(renderer,15,13,12,255);SDL_RenderClear(renderer);
  auto label=[&](float a,float b,const std::string& str){SDL_SetRenderDrawColor(renderer,235,215,170,255);SDL_RenderDebugText(renderer,a,b,str.c_str());};
@@ -162,7 +166,9 @@ int main(int,char**) {
  if(journal){for(unsigned i=0;i<story.quests.size();++i){label(35,75+i*75,story.quests[i].title);label(35,95+i*75,i==0?(story.stage==2?"Completed":story.stage==1?"Activate resonator and report":"Choose an allegiance"):(story.sideDone?"Completed":"Collect two brass gears"));}label(35,235,"Allegiance: "+std::string(story.allegiance==1?"Kagrenac":story.allegiance==-1?"Dumac":"Undecided"));}
  else{for(unsigned i=0;i<dialogue.size()&&i<3;++i){auto pos=dialogue[i].find('|');if(pos!=std::string::npos){label(35,65+i*42,dialogue[i].substr(0,pos));label(35,80+i*42,dialogue[i].substr(pos+1));}}label(35,200,"1 Support research | 2 Support diplomacy");label(35,220,"3 Report resonance | 4 Deliver gears");}
  label(35,265,notice);label(35,285,"Esc Close");
- }else if(!inventoryOpen)label(10,94,"J Journal | H Council messages near artisan");
+ }else if(!inventoryOpen)label(10,94,"J Journal | H Council messages | M World map");
+ if(worldMap){SDL_FRect panel{30,25,580,285};SDL_SetRenderDrawColor(renderer,35,27,19,255);SDL_RenderFillRect(renderer,&panel);label(45,40,"RESDAYN - Travel");for(int i=0;i<4;++i)label(45,80+i*40,std::to_string(i+1)+" - "+chronicles::regionNames[i]+(i==regions.current?" (Current)":""));label(45,270,"Esc Close");}
+ if(!worldMap){for(int j=0;j<map.height();++j)for(int i=0;i<map.width();++i){SDL_FRect dot{float(550+i*2),float(10+j*2),2,2};SDL_SetRenderDrawColor(renderer,map.at(i,j)=='#'?120:60,75,45,255);SDL_RenderFillRect(renderer,&dot);}SDL_FRect marker{550+x/16,10+y/16,3,3};SDL_SetRenderDrawColor(renderer,255,220,100,255);SDL_RenderFillRect(renderer,&marker);}
  SDL_RenderPresent(renderer);SDL_Delay(1);
  }
  }
