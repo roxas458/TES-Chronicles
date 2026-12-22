@@ -1,0 +1,2 @@
+# Desktop prototype
+Install CMake, a C++20 compiler and SDL3 development libraries with an SDL3 CMake package. Configure with `cmake -S . -B build`, build with `cmake --build build --config Release`, and test with `ctest --test-dir build -C Release --output-on-failure`. Run lost_dwemer (location depends on generator). WASD moves the placeholder; Escape exits. Mobile packaging is not yet available. No automated builds are configured.
