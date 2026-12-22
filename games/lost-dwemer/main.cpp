@@ -9,6 +9,7 @@
 #include "audio/Sound.hpp"
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <filesystem>
 #include <functional>
 #include <iomanip>
@@ -42,6 +43,7 @@ class Game {
  Scene scene_;
  SDL_Texture* terrain_{};
  std::vector<SDL_Texture*> sprites_;
+ std::vector<SDL_Texture*> minimaps_;
  std::filesystem::path saveFile_;
  std::vector<Action> actions_;
  Screen screen_=Screen::Menu;
@@ -53,14 +55,22 @@ class Game {
  int menuOption_=0;
  public:
  Game(SDL_Window* w,SDL_Renderer* r):window_(w),canvas_(r),widgets_(canvas_){}
- bool init(const std::string& base,std::string& error){
+ ~Game(){for(auto* thumbnail:minimaps_)if(thumbnail)SDL_DestroyTexture(thumbnail);}
+ bool init(const std::string& base,std::string& error,bool useSaveSlot=true){
   if(!pack_.load(std::filesystem::path(base)/"assets",error)||!session_.initialize(pack_,draft_,error))return false;
   {std::ifstream en(pack_.root/"ui_en.txt"),ru(pack_.root/"ui_ru.txt");if(!english_.load(en)||!russian_.load(ru)){error="Invalid UI locale";return false;}}
   if(!canvas_.init(base+"assets/")){error="Missing shared UI assets";return false;}
-  terrain_=canvas_.texture(base+"assets/terrain.bmp");
-  for(auto name:{"hero","dwemer","chimer","artisan","automaton"})sprites_.push_back(canvas_.texture(base+"assets/"+name+".bmp"));
-  if(!terrain_||std::find(sprites_.begin(),sprites_.end(),nullptr)!=sprites_.end()){error="Missing terrain or sprite atlas";return false;}
-  char* pref=SDL_GetPrefPath("Chronicles","LostDwemer");if(pref){saveFile_=std::filesystem::path(pref)/"chronicles-0.12.sav";SDL_free(pref);}
+  terrain_=canvas_.sheet(base+"assets/terrain.bmp",true);
+  std::error_code fileError;
+  if(std::filesystem::is_regular_file(pack_.root/"decor.bmp",fileError))canvas_.setDecor(canvas_.sheet(base+"assets/decor.bmp"));
+  for(auto name:{"hero","dwemer","chimer","artisan","automaton"})sprites_.push_back(canvas_.sheet(base+"assets/"+name+".bmp"));
+  if(!Canvas::atlasCell(terrain_,AtlasKind::Terrain)||
+     !std::all_of(sprites_.begin(),sprites_.end(),[](auto* atlas){return Canvas::atlasCell(atlas,AtlasKind::Actor)>0;})){
+   error="Invalid terrain or actor atlas: expected square 32 or 64 pixel frames";return false;
+  }
+  for(std::size_t i=0;i<session_.world.count();++i)minimaps_.push_back(canvas_.mapThumbnail(session_.world.region(i).map));
+  auto* low=SDL_getenv("CHRONICLES_LOW_FX");canvas_.setLowEffects(low&&std::string_view(low)=="1");
+  char* pref=useSaveSlot?SDL_GetPrefPath("Chronicles","LostDwemer"):nullptr;if(pref){saveFile_=std::filesystem::path(pref)/"chronicles-0.12.sav";SDL_free(pref);}
   return true;
  }
  std::string tr(const std::string& id,const std::string& fallback)const{return (russianUI_?russian_:english_).get(id,fallback);}
@@ -124,6 +134,7 @@ class Game {
   note(ok?"Inventory updated.":"Unavailable, insufficient items or capacity.");if(ok)sound_.cue(3);
  }
  void key(SDL_Keycode k){
+  if(k==SDLK_F4&&!editing_){canvas_.setLowEffects(!canvas_.lowEffects());note(canvas_.lowEffects()?"Reduced effects.":"Full atmosphere.");return;}
   if(k==SDLK_F3&&!editing_){russianUI_=!russianUI_;return;}
   if(screen_==Screen::Menu){
    if(k==SDLK_N)newGame();else if(k==SDLK_L)load();else if(k==SDLK_ESCAPE)running_=false;
@@ -173,13 +184,22 @@ class Game {
   auto& region=session_.world.active();auto& map=region.map;
   auto focus=menu?Vec2{260,190}:session_.player;camera_.follow(focus,{map.width()*32.f,map.height()*32.f});
   int theme=pack_.regions[session_.world.activeIndex()].theme=="volcanic"?2:pack_.regions[session_.world.activeIndex()].theme=="ash"?1:0;
+  canvas_.setLook(regionLook(pack_.regions[session_.world.activeIndex()].id));
   canvas_.tiles(map,terrain_,camera_,theme);scene_.clear();
-  for(auto& c:region.population.citizens)scene_.create({c.position.x*32.f+16,c.position.y*32.f+16},{std::size_t(c.faction=="Dwemer Guild"?1:2),2,c.route.empty()?0:1+int(clock_.tick()/10%2)});
+  for(const auto& c:region.population.citizens){
+   int dir=2;
+   if(!c.route.empty()){
+    const auto next=c.route.front();int dx=next.x-c.position.x,dy=next.y-c.position.y;
+    dir=std::abs(dx)>std::abs(dy)?(dx>0?1:3):(dy>0?2:0);
+   }
+   scene_.create({c.position.x*32.f+16,c.position.y*32.f+16},{std::size_t(c.faction=="Dwemer Guild"?1:2),
+      dir,c.route.empty()?0:1+int((clock_.tick()/10+unsigned(c.id))%2)});
+  }
   scene_.create(session_.councilPosition(),{3,2,0});
   auto& a=region.actor;if(a.active()||!a.rewarded)scene_.create({a.position.x*32.f+16,a.position.y*32.f+16},{4,2,a.active()?1+int(clock_.tick()/16%2):0});
   auto device=session_.resonatorPosition();
   if(session_.tech().automaton)scene_.create({device.x+20,device.y},{4,2,0});
-  auto p=camera_.screen(device);SDL_FRect source{128.f,float(theme*32),32,32};canvas_.image(terrain_,{p.x-16,p.y-16,32,32},&source);
+  auto p=camera_.screen(device);canvas_.atlasImage(terrain_,AtlasKind::Terrain,4,theme,{p.x-16,p.y-16,32,32});
   if(!menu)scene_.create(session_.player,{0,session_.facing,session_.moving?1+int(clock_.tick()/8%2):0});
   canvas_.drawScene(scene_,sprites_,camera_);canvas_.lighting(map,camera_,focus,region.population.minute,theme,clock_.tick());
  }
@@ -191,16 +211,16 @@ class Game {
   button({83,203,278,36},tr("new","New journey [N]"),[this]{newGame();},menuOption_==0);
   button({83,248,278,36},tr("continue","Continue [L]"),[this]{load();},menuOption_==1);
   button({83,293,278,36},tr("exit","Exit [Esc]"),[this]{running_=false;},menuOption_==2);
-  canvas_.panel({454,196,218,139},{26,36,39,255});SDL_FRect src{0,64,32,32};canvas_.image(sprites_[0],{516,201,96,96},&src);
+  canvas_.panel({454,196,218,139},{26,36,39,255});canvas_.atlasImage(sprites_[0],AtlasKind::Actor,0,2,{516,201,96,96});
   label(476,303,"THE FIRST ERA",gold);
-  label(83,358,cut(notice_,78));label(604,376,"v0.13.0",muted);button({454,345,218,25},russianUI_?"F3 English":"F3 Русский",[this]{russianUI_=!russianUI_;});
+  label(83,358,cut(notice_,78));label(604,376,"v0.14.0",muted);button({454,345,218,25},russianUI_?"F3 English":"F3 Русский",[this]{russianUI_=!russianUI_;});
  }
  void renderCreation(){
   worldView(true);canvas_.fill({0,0,W,H},{8,14,18,160});canvas_.panel({52,32,696,386});heading(76,48,tr("create","Create your traveler"));
   std::array<std::string,5> labels={"Name: "+draft_.name,"Race: "+std::string(races[draft_.race]),"Gender: "+std::string(genders[draft_.gender]),"Class: "+std::string(classes[draft_.profession]),"Origin: "+std::string(origins[draft_.origin])};
   for(unsigned i=0;i<labels.size();++i){button({76,91+i*43.f,412,35},cut(labels[i],48),[this,i]{if(editing_)stopEdit();field_=i;if(i==0){editing_=true;SDL_StartTextInput(window_);}else cycle(1);},field_==i);
    if(i>0)button({497,91+i*43.f,32,35},"-",[this,i]{field_=i;cycle(-1);});}
-  canvas_.panel({550,91,170,207},{29,40,44});SDL_FRect src{0,64,32,32};canvas_.image(sprites_[draft_.race==1?2:0],{585,111,100,100},&src);
+  canvas_.panel({550,91,170,207},{29,40,44});canvas_.atlasImage(sprites_[draft_.race==1?2:0],AtlasKind::Actor,0,2,{585,111,100,100});
   Character preview=draft_;preview.initialize();label(564,219,"Strength "+std::to_string(preview.strength));label(564,241,"Magicka "+std::to_string(int(preview.magicka)));label(564,263,"Health "+std::to_string(int(preview.health)));
   button({76,320,412,35},tr("begin","Begin journey"),[this]{if(editing_)stopEdit();begin();},field_==5);
   button({550,320,170,35},tr("back","Back"),[this]{if(editing_)stopEdit();screen_=Screen::Menu;});
@@ -209,7 +229,8 @@ class Game {
  void miniMap(){
   const auto& m=session_.world.active().map;float scale=std::min(108.f/m.width(),68.f/m.height());float left=676,top=48;
   canvas_.fill({left-5,top-5,m.width()*scale+10,m.height()*scale+10},{15,24,28,220});
-  for(int y=0;y<m.height();++y)for(int x=0;x<m.width();++x){char t=m.at(x,y);canvas_.fill({left+x*scale,top+y*scale,scale,scale},t=='#'||t=='m'?Color{110,103,84}:Color{45,56,59});}
+  if(auto* thumbnail=minimaps_[session_.world.activeIndex()])canvas_.image(thumbnail,{left,top,m.width()*scale,m.height()*scale});
+  else for(int y=0;y<m.height();++y)for(int x=0;x<m.width();++x){char t=m.at(x,y);canvas_.fill({left+x*scale,top+y*scale,scale,scale},t=='#'||t=='m'?Color{110,103,84}:Color{45,56,59});}
   canvas_.fill({left+session_.player.x/32*scale-1,top+session_.player.y/32*scale-1,3,3},gold);
  }
  void hud(){
@@ -309,6 +330,8 @@ class Game {
   const char* lines[]={"WASD / left stick / drag on left: move","E or F: interact with nearby citizen or machine","Space: encounter / recover automaton components","1-3: restoration, insight and protective ward","I: inventory   J: journal   M: travel map","F5: save   F9: load   F2: audio   F3: UI language","Esc: close panel / return to main menu"};
   for(int i=0;i<7;++i)label(76,100+i*31.f,lines[i]);
   button({76,330,180,30},"Main menu",[this]{screen_=Screen::Menu;overlay_=Overlay::None;});
+  button({457,330,247,30},canvas_.lowEffects()?"F4: Reduced effects":"F4: Full atmosphere",
+   [this]{canvas_.setLowEffects(!canvas_.lowEffects());});
   button({270,330,180,30},sound_.muted()?"Enable audio":"Mute audio",[this]{sound_.toggle();});
  }
  void render(){
@@ -321,6 +344,19 @@ class Game {
   }
   SDL_RenderPresent(canvas_.renderer());
  }
+ // Deterministic view of a live gameplay scene (same tiles, entities, lighting and HUD as play).
+ bool captureRegion(std::string_view id,int minute){
+  auto it=std::find_if(pack_.regions.begin(),pack_.regions.end(),[&](const auto& region){return region.id==id;});
+  if(it==pack_.regions.end()||minute<0||minute>=1440||!session_.travel(std::size_t(it-pack_.regions.begin())))return false;
+  session_.world.advance(unsigned((minute-session_.world.active().population.minute+1440)%1440));
+  auto& r=session_.world.active();
+  auto station=id=="archive"?session_.councilPosition():session_.resonatorPosition();
+  for(auto offset:{Vec2{-32,32},Vec2{32,32},Vec2{-32,0},Vec2{0,0}}){
+   Vec2 pos{station.x+offset.x,station.y+offset.y};
+   if(!r.map.blocked(pos.x,pos.y)){session_.player=pos;break;}
+  }
+  screen_=Screen::Play;overlay_=Overlay::None;render();return true;
+ }
  void loop(bool smoke=false){
   Uint64 previous=SDL_GetTicksNS();unsigned frames=0;render();
   while(running_){events();if(!running_)break;auto now=SDL_GetTicksNS();double elapsed=double(now-previous)/1e9;previous=now;
@@ -332,6 +368,23 @@ class Game {
 }
 int main(int argc,char** argv){
  const std::string base=SDL_GetBasePath()?SDL_GetBasePath():"";
+ if(argc>1&&std::string_view(argv[1])=="--capture"){
+  // Offscreen software capture is independent of window system, device GPU and existing saves.
+  if(argc!=4&&argc!=5){SDL_Log("Usage: lost_dwemer --capture REGION output.bmp [minute 0..1439]");return 2;}
+  int minute=480;
+  if(argc==5){std::string_view value=argv[4];auto [end,ec]=std::from_chars(value.data(),value.data()+value.size(),minute);
+   if(ec!=std::errc{}||end!=value.data()+value.size()||minute<0||minute>=1440)return 2;}
+  SDL_Surface* surface=SDL_CreateSurface(1280,720,SDL_PIXELFORMAT_RGBA32);if(!surface)return 2;
+  SDL_Renderer* renderer=SDL_CreateSoftwareRenderer(surface);int result=2;
+  if(renderer){
+   SDL_SetRenderLogicalPresentation(renderer,int(W),int(H),SDL_LOGICAL_PRESENTATION_LETTERBOX);
+   {Game game(nullptr,renderer);std::string error;
+    if(game.init(base,error,false)&&game.captureRegion(argv[2],minute)&&SDL_SaveBMP(surface,argv[3]))result=0;
+    else SDL_Log("Capture failed: %s (%s)",error.c_str(),SDL_GetError());}
+   SDL_DestroyRenderer(renderer);
+  }
+  SDL_DestroySurface(surface);return result;
+ }
  if(argc>1&&std::string_view(argv[1])=="--validate"){
   Pack pack;Session s;std::string e;bool ok=pack.load(std::filesystem::path(base)/"assets",e)&&s.initialize(pack,Character{},e);if(!ok)SDL_Log("%s",e.c_str());return ok?0:1;
  }

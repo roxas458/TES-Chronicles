@@ -1,10 +1,12 @@
-"""Generate all original pixel-art tiles, directional characters and UI atlas.
+"""Regenerate the original shared UI and legacy Lantern Isle sample art.
+The intermediate 32px Lost Dwemer sheets are temporary; never overwrite the new HD pack.
 Requires Pillow; the existing BMPs are shipped, so no Python is required to build."""
 from PIL import Image,ImageDraw,ImageFont
 from pathlib import Path
-import random, math
+import random, math, tempfile
 root=Path(__file__).resolve().parents[1]
-p=root/'games/lost-dwemer/assets';shared=root/'shared/assets'
+_legacy=tempfile.TemporaryDirectory(prefix='chronicles-legacy-art-')
+p=Path(_legacy.name);shared=root/'shared/assets'
 p.mkdir(parents=True,exist_ok=True);shared.mkdir(parents=True,exist_ok=True)
 rng=random.Random(714)
 def shade(c,v):return tuple(max(0,min(255,x+v)) for x in c)

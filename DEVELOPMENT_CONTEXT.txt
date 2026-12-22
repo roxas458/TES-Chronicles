@@ -1,5 +1,5 @@
 TES CHRONICLES — DEVELOPMENT CONTEXT
-Version: 0.13.0
+Version: 0.14.0
 Project: TES Chronicles / The Lost Dwemer
 Language: C++20 | SDL3 3.2.0 | desktop first, Android/iOS later
 Repository: https://github.com/roxas458/TES-Chronicles
@@ -19,6 +19,9 @@ basis for this update (repository had 0.10 before integration).
 Lantern Isle sample. C++20 remains the only production engine language.
 0.13: Living World & Quest Expansion. Two original regions, 66 residents,
 18 obtainable item types, two faction errands and three possible endings.
+0.14: Atmospheric HD Pixel Art. Original 64px sheets at the existing world scale,
+per-region atmosphere, connected wall shading, low-FX toggle and cached minimaps.
+No save schema or gameplay rule changes.
 Python tools are optional content/build tools. Manual builds, no GitHub Actions.
 
 CURRENT IMPLEMENTATION

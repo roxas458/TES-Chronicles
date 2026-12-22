@@ -19,4 +19,6 @@ Dialogue example: `report|Report discoveries|stage==1 clues>=2|stage=2 done=1`. 
 
 Run `chronicles-pack-check <asset directory>` for validated load, one simulation hour, and save roundtrip. To inspect or change tiles, use `python3 tools/map_edit.py MAP --inspect` or `--set X Y TILE`. Editor rejects disconnected walkable areas. Re-run the pack checker after changing maps or spawns.
 
-The graphics example expects a 6-column by 3-row 32-pixel terrain atlas and 3-column by 4-row character atlases. Shared font and light files must be copied beside the game's asset files. Generate the included original BMPs via `tools/generate_art.py` (Pillow and DejaVu Sans Mono required); pre-generated files are included so these are optional development tools.
+Terrain uses six columns (three floors, wall, mechanism, light floor) by three theme rows. Actors use three walk frames by four directions: north, east, south, west. Frames must be square, either **32 or 64 source pixels**; source size does not change the 32-unit world grid. Optional `decor.bmp` is a keyed 4×3 sheet attached only to wall cells. All character/prop transparency uses pure magenta (255,0,255). Shared font and light files live beside the game assets.
+
+BMPs are shipped ready to use. To regenerate the original HD campaign art, run `python3 tools/generate_hd_art.py`. For the legacy sample and shared UI, run `python3 tools/generate_art.py` (Pillow and DejaVu Sans Mono); this no longer overwrites the HD campaign sheets.

@@ -6,7 +6,8 @@
 #include "platform/Input.hpp"
 #include <iostream>
 using namespace chronicles;
-int main(int,char**){
+int main(int argc,char** argv){
+ const bool smoke=argc==2&&std::string_view(argv[1])=="--smoke";
  if(!SDL_Init(SDL_INIT_VIDEO)){return 1;}SDL_InitSubSystem(SDL_INIT_GAMEPAD);
  SDL_Window* window=nullptr;SDL_Renderer* renderer=nullptr;
  if(!SDL_CreateWindowAndRenderer("Chronicles Engine - Lantern Isle",960,540,SDL_WINDOW_RESIZABLE,&window,&renderer)){SDL_Quit();return 1;}
@@ -20,7 +21,7 @@ int main(int,char**){
    auto* atlas=canvas.texture(assets+"terrain.bmp");auto* traveler=canvas.texture(assets+"traveler.bmp");
    if(!atlas||!traveler)result=3;
    else{
-    bool running=true;Vec2 player=p.regions[0].spawn;Inventory bag(p.items);bag.add(0,20);bag.add(2,1);std::vector<SDL_Texture*> textures{traveler};
+    bool running=true;unsigned frames=0;Vec2 player=p.regions[0].spawn;Inventory bag(p.items);bag.add(0,20);bag.add(2,1);std::vector<SDL_Texture*> textures{traveler};
     auto previous=SDL_GetTicksNS();int dir=2;bool moving=false;
     while(running){
      SDL_Event e;while(SDL_PollEvent(&e)){input.event(e,false);if(e.type==SDL_EVENT_QUIT)running=false;
@@ -34,7 +35,7 @@ int main(int,char**){
      canvas.text({28,262},"WASD: explore | Tab: switch region | Esc: quit");
      canvas.text({28,282},"Independent maps, citizens and catalog; same engine.");
      canvas.text({28,302},(*p.items)[2].name+" x "+std::to_string(bag.count(2))+" | "+(*p.items)[0].name+" x "+std::to_string(bag.count(0)));
-     SDL_RenderPresent(renderer);SDL_Delay(12);
+     SDL_RenderPresent(renderer);if(smoke&&++frames>=8)break;SDL_Delay(12);
     }
    }
   }

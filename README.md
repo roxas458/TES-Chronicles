@@ -1,8 +1,16 @@
 # TES Chronicles
 
-**0.13.0 — Living World & Quest Expansion**
+**0.14.0 — Atmospheric HD Pixel Art**
 
 An unofficial, independent 2D RPG project written in C++20 with SDL3. The first game, *The Lost Dwemer*, explores an original fictional adventure inspired by ancient fantasy engineering. All included game art and sound are original or generated for this project; no assets extracted from existing Elder Scrolls games are included. This project is not affiliated with Bethesda or ZeniMax.
+
+## What's new in 0.14.0
+
+- Original 64-pixel terrain and character art for *The Lost Dwemer*: bronze halls, ash-covered streets and volcanic machinery. The world still uses 32-unit cells; movement, collisions, saves and controls are unchanged.
+- Connected wall edges, soft contact shadows and occasional wall-mounted props add depth. Lanterns breathe slowly, adjacent runes share light, and different regions have their own light, dust or ember colors. Walking citizens face the direction of their route.
+- **F4** switches between full and reduced effects. On slower PCs, set **`CHRONICLES_LOW_FX=1`** before launch to start in reduced mode. No shaders, new runtime libraries or downloaded assets are required.
+- The minimap is drawn from cached terrain instead of a separate rectangle for each tile every frame. The renderer still accepts the 32-pixel sheets used by *Lantern Isle*.
+- Reproduce a gameplay screenshot with `lost_dwemer --capture siphon siphon.bmp 1080` (region ID, BMP path, optional minute of day). This offscreen mode uses a fresh character and never loads or writes player saves.
 
 ## What's new in 0.13.0
 
@@ -33,9 +41,9 @@ New players: speak to a council artisan, choose research or diplomacy, then tune
 
 Extract the complete archive. Run `lost_dwemer.exe`; keep the DLLs and `assets` beside it. The separate `lantern_isle` folder contains the sample application. Do not launch an EXE directly from the ZIP.
 
-**Controls:** WASD move · E/F interact · Space encounter · 1–3 magic · I bag · J journal · M travel · F5 save · F9 load · F1 controls · F2 sound · F3 partial UI language · Esc close/menu. UI buttons support mouse. Touch and gamepad are experimental.
+**Controls:** WASD move · E/F interact · Space encounter · 1–3 magic · I bag · J journal · M travel · F5 save · F9 load · F1 controls · F2 sound · F3 partial UI language · F4 full/reduced effects · Esc close/menu. UI buttons support mouse. Touch and gamepad are experimental.
 
-The same save slot is retained. The loader accepts 0.12.0 session v2 and 0.13.0 session v3; pre-0.12 formats are not imported. Back up the old save before saving from 0.13.0: the newer format is not readable by 0.12.0.
+The same save slot is retained. The loader accepts 0.12.0 session v2 and 0.13/0.14 session v3; pre-0.12 formats are not imported. Back up the old save before saving from 0.13.0: the newer format is not readable by 0.12.0.
 
 ## Build and develop
 

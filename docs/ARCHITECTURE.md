@@ -1,4 +1,4 @@
-# Engine architecture (0.13.0)
+# Engine architecture (0.14.0)
 
 ```
 engine/
@@ -32,6 +32,14 @@ tests/           legacy and new regressions
 - Render and input are separate from save state. Textures are cached per renderer and freed before SDL renderer destruction.
 - Save format 3 includes pack identity, player, stable-ID inventory, every region's NPC state, containers, merchant, ground stock, actor, global time, magic, game story and technology. Restore uses a candidate session and commits only after validation. A temp file is written before the previous save is rotated to .bak. Session v2 imports use the four historical regions and initialize the new locations, shop stock and faction flags. New-format loads do not restock merchants. Save v1 import is not implemented.
 - Networking currently supports a fixed-size, little-endian, version-checked command packet and replay/tick-window validation. No transport, connection, server, client prediction or multiplayer gameplay exists yet.
+
+## 0.14 visual pass
+
+The map and save formats are deliberately unchanged. `FrameGrid` derives source coordinates from the actual atlas; all actors and terrain still occupy the same logical world bounds. The six campaign regions opt into color and lighting profiles in the SDL layer. Shadow-edge rectangles are batched; offscreen cells are culled; small lamps in connected rune strips share a glow. Reduced effects retain gameplay landmarks, but remove wall decorations and motes and reduce light overdraw. The minimap is generated once per region and falls back to the tile view if the SDL texture cannot be created.
+
+`atlas_render_test` tests 32- and 64-pixel synthetic atlases through SDL's software renderer as well as minimap pixels. It also checks that a 2× display preserves individual HD texels, reduced mode uses compact samples, and the fractional 1.6× default display scale does not expose gaps between tiles. `lost_dwemer_capture` renders a game scene with real pack assets, using the normal game/HUD rendering path. Save migration and game rules are covered separately by the existing headless tests.
+
+A like-for-like Linux SDL software-renderer check at 800×450 measured the world pass (terrain, actors and lighting; HUD, input, and frame limits excluded). Median times in milliseconds for 0.13 → 0.14 were Halls **3.40 → 3.42**, Ashland **3.15 → 3.11**, and Siphon **5.08 → 4.00**. These are medians of three alternating runs with 12 warm-up frames and 120 timed frames per scene; they are not Windows hardware or whole-game FPS measurements.
 
 ## Extending the series
 
