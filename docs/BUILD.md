@@ -21,7 +21,7 @@ cmake --build build-win --config Release
 ctest --test-dir build-win -C Release --output-on-failure
 ```
 
-Copy `SDL3.dll` and any compiler runtime DLLs beside each EXE. Preserve the generated assets directory. CMake configuration is supplied but the current build environment had no CMake binary; the actual validation used the manual driver below.
+Copy `SDL3.dll` and any compiler runtime DLLs beside each EXE. Preserve the generated assets directory. The 0.13.0 Linux release was compiled with this CMake configuration and SDL 3.2.0. Use the same version of SDL for local validation.
 
 ## Manual compiler driver (tested)
 
@@ -42,7 +42,7 @@ python3 tools/manual_build.py --build build-win --windows \
   --sdl-include /path/to/SDL/include --sdl-library /path/to/libSDL3.dll.a
 ```
 
-The build used the previously supplied SDL3 3.2.0 Windows runtime and corresponding SDL source headers, with an import library generated from the DLL export table. Copy matching SDL3.dll, libc++.dll and libunwind.dll (and licenses) beside each game. Result is a Windows x64 PE binary. The sample is in its own folder.
+The previous 0.12 Windows build used the previously supplied SDL3 3.2.0 Windows runtime and corresponding SDL source headers, with an import library generated from the DLL export table. Copy matching SDL3.dll, libc++.dll and libunwind.dll (and licenses) beside each game. Result is a Windows x64 PE binary. The sample is in its own folder.
 
 `lost_dwemer.exe --validate` validates content without opening a game window; `--smoke` opens the menu and exits after eight frames. Actual runtime testing on Windows, touch hardware and gamepad hardware must still be done by a tester.
 

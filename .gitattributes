@@ -1,0 +1,2 @@
+# Keep the historical save byte-for-byte, including writer-emitted padding.
+tests/fixtures/*.sav -text -whitespace

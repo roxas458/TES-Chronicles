@@ -3,7 +3,7 @@
 #include <sstream>
 int main(int argc,char** argv){
  using namespace chronicles;if(argc<3)return 1;Pack a,b;std::string e;
- if(!a.load(argv[1],e)||!b.load(argv[2],e)||a.id==b.id||a.regions.size()!=4||b.regions.size()!=2||a.items->size()==b.items->size())return 2;
+ if(!a.load(argv[1],e)||!b.load(argv[2],e)||a.id==b.id||a.regions.size()!=6||b.regions.size()!=2||a.items->size()==b.items->size())return 2;
  RuntimeWorld w;if(!w.initialize(b,e))return 3;
  auto p=b.regions[0].spawn;w.active().chest.add(2,1);w.active().population.greet(1);w.advance(120);
  if(w.region(1).population.minute!=600||!w.enter(1,p)||w.active().chest.count(2)!=0)return 4;

@@ -1,5 +1,5 @@
 TES CHRONICLES — DEVELOPMENT CONTEXT
-Version: 0.12.0
+Version: 0.13.0
 Project: TES Chronicles / The Lost Dwemer
 Language: C++20 | SDL3 3.2.0 | desktop first, Android/iOS later
 Repository: https://github.com/roxas458/TES-Chronicles
@@ -17,6 +17,8 @@ magic/technology, encounters, story and multi-region travel.
 basis for this update (repository had 0.10 before integration).
 0.12: modular runtime + content pack, revised graphical app and independent
 Lantern Isle sample. C++20 remains the only production engine language.
+0.13: Living World & Quest Expansion. Two original regions, 66 residents,
+18 obtainable item types, two faction errands and three possible endings.
 Python tools are optional content/build tools. Manual builds, no GitHub Actions.
 
 CURRENT IMPLEMENTATION
@@ -29,7 +31,7 @@ CURRENT IMPLEMENTATION
   HUD/widgets, bitmap text, optional procedural audio, input abstraction.
 - lost_dwemer_rules: Session, Technology, global quest variables + regional
   technology, legacy RPG integration.
-- games/lost-dwemer: four original 48x30 maps, unique regional citizen rosters,
+- games/lost-dwemer: six original maps, regional shops and citizen rosters,
   menu, character creator, inventory, travel, journal, dialogues, resonator,
   health/magicka/stamina, equipment, trade, magic, encounters.
 - games/second-demo: Lantern Isle visual example with 2 unrelated maps, 4 item
@@ -39,15 +41,14 @@ CURRENT IMPLEMENTATION
 - docs: architecture/build/content pack guides and third-party notices.
 
 BUILD AND TEST
-Standard CMake config is available; manual compiler driver was used in the
-current environment. Run python3 tools/manual_build.py --build build-release.
+CMake Release with SDL 3.2.0 was validated on Linux. For headless builds, Run python3 tools/manual_build.py --build build-release.
 Debug UBSan: python3 tools/manual_build.py --build build-debug --debug --sanitize.
 Windows build: see docs/BUILD.md; LLVM-MinGW x64 and matching SDL3 3.2.0 DLL.
-16 headless tests plus both pack validation/roundtrip checks.
-Windows EXEs were cross-compiled; Windows runtime/UI hardware tests not performed.
+17 headless C++ tests plus the demo pack validation/roundtrip CTest.
+The earlier 0.12 Windows EXEs were cross-compiled; validate each new Windows build independently.
 
 SAVE FORMAT
-0.12 uses CHRONICLES_SESSION version 2, at SDL pref path Chronicles/LostDwemer/
+0.13 writes session v3 and imports v2 from 0.12 at the same SDL pref path Chronicles/LostDwemer/
 chronicles-0.12.sav. Full region states, absolute clock, character, stable item
 IDs, magic timers, quest variables and technology. Backup .bak after second
 save. Old 0.11 saves are intentionally not loaded; they remain untouched.
@@ -65,7 +66,7 @@ remain unimplemented. Android/iOS packages and device validation are future work
 Lantern Isle is an engineering sample, not the next full game in the series.
 
 NEXT DEVELOPMENT PRIORITY
-0.13: actual Windows playtesting and polish, richer world interaction and
+After 0.13: actual Windows playtesting and polish, richer world interaction and
 quest content, migration of legacy game-specific rules out of the reusable API,
 asynchronous streaming only when needed. Test keyboard/mouse and save/reload.
 Then implement transport-backed 2-player co-op and real Android/iOS build

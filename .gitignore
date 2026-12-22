@@ -10,3 +10,6 @@
 *.obj
 *.o
 __pycache__/
+
+# Historical interoperability sample, not a local player save.
+!tests/fixtures/lost-dwemer-0.12.sav

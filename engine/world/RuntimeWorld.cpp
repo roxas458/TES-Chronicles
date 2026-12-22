@@ -31,14 +31,18 @@ bool RuntimeWorld::write(std::ostream& out)const{
  for(std::size_t i=0;i<states_.size();++i){auto& r=states_[i];out<<pack_.regions[i].id<<'\n';if(!r.population.write(out)||!writeInventory(out,r.chest)||!writeInventory(out,r.merchant)||!writeInventory(out,r.ground)||!r.actor.write(out))return false;}
  return bool(out);
 }
-bool RuntimeWorld::read(std::istream& in){
+bool RuntimeWorld::read(std::istream& in,std::size_t savedRegionCount){
  RuntimeWorld t=*this;std::string tag,pack,active,id;int version;std::size_t n;std::uint64_t time;
- if(!(in>>tag>>version>>pack>>active>>time>>n)||tag!="WORLD"||version!=1||pack!=pack_.id||n!=states_.size()||time>1000000000000ULL)return false;
+ if(!(in>>tag>>version>>pack>>active>>time>>n)||tag!="WORLD"||version!=1||pack!=pack_.id||n!=savedRegionCount||n==0||n>states_.size()||time>1000000000000ULL)return false;
  auto index=[&](const std::string& id){for(std::size_t i=0;i<pack_.regions.size();++i)if(pack_.regions[i].id==id)return i;return pack_.regions.size();};
  t.active_=index(active);if(t.active_>=n)return false;t.time_=time;
  std::unordered_set<std::size_t> seen;
  for(std::size_t k=0;k<n;++k){if(!(in>>id))return false;auto i=index(id);if(i>=n||!seen.insert(i).second)return false;auto& r=t.states_[i];
   if(!r.population.read(in,r.map,pack_.roster(id))||r.population.minute!=int(time%1440)||!readInventory(in,r.chest)||!readInventory(in,r.merchant)||!readInventory(in,r.ground)||!r.actor.read(in,r.map))return false;
+ }
+ for(std::size_t i=n;i<t.states_.size();++i){
+  auto& r=t.states_[i];
+  r.population.advance(r.map,(int(time%1440)-r.population.minute+1440)%1440);
  }
  *this=std::move(t);return true;
 }

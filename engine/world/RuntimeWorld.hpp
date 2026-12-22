@@ -28,7 +28,9 @@ public:
  bool enter(std::size_t region,Vec2& player);
  void advance(unsigned minutes);
  bool write(std::ostream&)const;
- bool read(std::istream&);
+ bool read(std::istream& in){return read(in,states_.size());}
+ // A known older schema may supply an exact prefix count; caller initializes new region defaults.
+ bool read(std::istream&,std::size_t savedRegionCount);
 };
 Vec2 moveWithCollision(const Tilemap&,Vec2,Vec2 input,float speed,float dt);
 }

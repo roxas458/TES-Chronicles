@@ -10,6 +10,6 @@ struct Technology {
  bool brew(chronicles::Inventory&,chronicles::Character&);
  bool enchant(chronicles::Inventory&);
  bool write(std::ostream&)const;
- bool read(std::istream&);
+ bool read(std::istream&,const chronicles::ItemCatalog&);
 };
 }

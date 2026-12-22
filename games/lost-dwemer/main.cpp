@@ -87,15 +87,16 @@ class Game {
  }
  void confirmField(){if(field_==0){editing_=true;SDL_StartTextInput(window_);}else if(field_==5)begin();else cycle(1);}
  void stopEdit(){editing_=false;SDL_StopTextInput(window_);}
- bool nearArtisan()const{return session_.near(160,80);}
- bool nearTech()const{return session_.near(240,80);}
+ bool nearArtisan()const{auto p=session_.councilPosition();return session_.near(p.x,p.y);}
+ bool nearTech()const{auto p=session_.resonatorPosition();return session_.near(p.x,p.y);}
  void interact(){
   if(session_.character.health<=0)return;
   if(nearArtisan()){open(Overlay::Dialogue);return;}
   if(nearTech()){open(Overlay::Resonator);return;}
   auto& pop=session_.world.active().population;
   int id=0;float best=48;for(auto& c:pop.citizens){float d=std::hypot(session_.player.x-(c.position.x*32+16),session_.player.y-(c.position.y*32+16));if(d<best){best=d;id=c.id;}}
-  if(id&&pop.greet(id)){auto& c=pop.citizens[std::size_t(id-1)];note(c.name+" / "+c.profession+": Welcome, traveler.");sound_.cue(2);}
+  if(id&&pop.greet(id)){auto& c=pop.citizens[std::size_t(id-1)];const bool guild=c.faction=="Dwemer Guild";int favor=guild?session_.guildFavor():session_.envoyFavor();
+   note(c.name+": "+(favor>=2?(guild?"The Guild remembers your help.":"You have friends among the envoys."):"Welcome, traveler."));sound_.cue(2);}
   else note("No one nearby. Find the artisan or a citizen.");
  }
  void encounter(){
@@ -106,7 +107,14 @@ class Game {
  }
  void spell(int i){if(session_.character.health<=0)return;note(session_.magic.cast(session_.character,Spell(i))?"Spell activated.":"Not enough magicka.");sound_.cue(4+i);}
  void tune(int i){if(!nearTech()||session_.character.health<=0)return;session_.tech().tune(unsigned(i));note(session_.tech().unlocked?"Resonance achieved.":"Tonal frequency adjusted.");sound_.cue(2+i*3);}
- void choose(unsigned i){if(!nearArtisan())return;if(session_.choose(i)){note("Journal updated.");sound_.cue(7);}else note("Requirements not met.");}
+ std::vector<std::size_t> councilChoices()const{
+  std::vector<std::size_t> result;
+  auto state=session_.conditions();const auto& options=session_.dialogue.options();
+  for(std::size_t i=0;i<options.size();++i)
+   if(session_.dialogue.available(options[i].id,state))result.push_back(i);
+  return result;
+ }
+ void choose(std::size_t option){if(!nearArtisan())return;if(session_.choose(option)){note("Journal updated.");sound_.cue(7);}else note("Could not accept the reward. Check your bag.");}
  void travel(unsigned id){if(session_.travel(id)){overlay_=Overlay::None;input_.clear();note("Arrived at "+pack_.regions[id].name);sound_.cue(5);}}
  void item(char action){
   if(session_.character.health<=0)return;
@@ -130,7 +138,11 @@ class Game {
   if(k==SDLK_F5){save();return;}if(k==SDLK_F9){load();return;}
   if(k==SDLK_I){open(Overlay::Inventory);return;}if(k==SDLK_J){open(Overlay::Journal);return;}if(k==SDLK_M){open(Overlay::Map);return;}if(k==SDLK_F1){open(Overlay::Help);return;}if(k==SDLK_F2){sound_.toggle();note(sound_.muted()?"Audio muted.":"Audio enabled.");return;}
   if(overlay_==Overlay::Map){if(k>=SDLK_1&&k<=SDLK_9&&std::size_t(k-SDLK_1)<pack_.regions.size())travel(unsigned(k-SDLK_1));return;}
-  if(overlay_==Overlay::Dialogue){if(k>=SDLK_1&&k<=SDLK_9)choose(unsigned(k-SDLK_1));return;}
+  if(overlay_==Overlay::Dialogue){
+   auto choices=councilChoices();
+   if(k>=SDLK_1&&k<=SDLK_5&&std::size_t(k-SDLK_1)<choices.size())choose(choices[std::size_t(k-SDLK_1)]);
+   return;
+  }
   if(overlay_==Overlay::Resonator){if(k>=SDLK_4&&k<=SDLK_6)tune(int(k-SDLK_4));if(k==SDLK_7)note(session_.tech().brew(session_.bag,session_.character)?"Restored vitality.":"Alchemy unavailable.");if(k==SDLK_8)note(session_.tech().enchant(session_.bag)?"Item attuned.":"Attunement unavailable.");return;}
   if(overlay_==Overlay::Inventory){
    unsigned n=unsigned(session_.bag.counts.size());if(k==SDLK_UP)selected_=(selected_+n-1)%n;else if(k==SDLK_DOWN)selected_=(selected_+1)%n;
@@ -163,10 +175,11 @@ class Game {
   int theme=pack_.regions[session_.world.activeIndex()].theme=="volcanic"?2:pack_.regions[session_.world.activeIndex()].theme=="ash"?1:0;
   canvas_.tiles(map,terrain_,camera_,theme);scene_.clear();
   for(auto& c:region.population.citizens)scene_.create({c.position.x*32.f+16,c.position.y*32.f+16},{std::size_t(c.faction=="Dwemer Guild"?1:2),2,c.route.empty()?0:1+int(clock_.tick()/10%2)});
-  scene_.create({160,80},{3,2,0});
+  scene_.create(session_.councilPosition(),{3,2,0});
   auto& a=region.actor;if(a.active()||!a.rewarded)scene_.create({a.position.x*32.f+16,a.position.y*32.f+16},{4,2,a.active()?1+int(clock_.tick()/16%2):0});
-  if(session_.tech().automaton)scene_.create({260,80},{4,2,0});
-  auto p=camera_.screen({240,80});SDL_FRect source{128.f,float(theme*32),32,32};canvas_.image(terrain_,{p.x-16,p.y-16,32,32},&source);
+  auto device=session_.resonatorPosition();
+  if(session_.tech().automaton)scene_.create({device.x+20,device.y},{4,2,0});
+  auto p=camera_.screen(device);SDL_FRect source{128.f,float(theme*32),32,32};canvas_.image(terrain_,{p.x-16,p.y-16,32,32},&source);
   if(!menu)scene_.create(session_.player,{0,session_.facing,session_.moving?1+int(clock_.tick()/8%2):0});
   canvas_.drawScene(scene_,sprites_,camera_);canvas_.lighting(map,camera_,focus,region.population.minute,theme,clock_.tick());
  }
@@ -180,7 +193,7 @@ class Game {
   button({83,293,278,36},tr("exit","Exit [Esc]"),[this]{running_=false;},menuOption_==2);
   canvas_.panel({454,196,218,139},{26,36,39,255});SDL_FRect src{0,64,32,32};canvas_.image(sprites_[0],{516,201,96,96},&src);
   label(476,303,"THE FIRST ERA",gold);
-  label(83,358,cut(notice_,78));label(604,376,"v0.12.0",muted);button({454,345,218,25},russianUI_?"F3 English":"F3 Русский",[this]{russianUI_=!russianUI_;});
+  label(83,358,cut(notice_,78));label(604,376,"v0.13.0",muted);button({454,345,218,25},russianUI_?"F3 English":"F3 Русский",[this]{russianUI_=!russianUI_;});
  }
  void renderCreation(){
   worldView(true);canvas_.fill({0,0,W,H},{8,14,18,160});canvas_.panel({52,32,696,386});heading(76,48,tr("create","Create your traveler"));
@@ -240,17 +253,44 @@ class Game {
   label(76,358,nearby?"Artisan's stock available.":"Approach the artisan to trade or use storage.",muted);
  }
  void dialogue(){
-  panel(tr("dialogue","Artisan's council"));label(76,98,"Our machines respond to the world's resonance.");label(76,118,"Will you help us investigate the tonal network?",muted);
-  auto state=session_.conditions();auto& options=session_.dialogue.options();
-  for(unsigned i=0;i<options.size()&&i<6;++i)button({76,151+i*34.f,648,29},std::to_string(i+1)+". "+options[i].label,[this,i]{choose(i);},false,session_.dialogue.available(options[i].id,state));
-  button({76,315,201,30},"Open trade / chest",[this]{open(Overlay::Inventory);});label(76,356,"Choices affect your journal and regional reputation.",muted);
+  panel(tr("dialogue","Artisan's council"));
+  const auto& id=pack_.regions[session_.world.activeIndex()].id;
+  std::string lead="The brass frame carries a voice from beyond the mountain.";
+  std::string hint="Bring two gears for the workshop, or consult your journal.";
+  if(id=="siphon"){lead="Water is rising through the old pressure pipes.";hint="Tune the eastern pump, then return to the entrance keeper.";}
+  if(id=="archive"){lead="Two seals lie on the reading table. Who may open the record?";hint="Each delegation must trust you before both will sign.";}
+  if(id=="city"){lead="The Guild needs a crystal from the Ember Siphon.";hint="Check the siphon keeper's supply chest.";}
+  if(id=="settlement"){lead="A cracked well is threatening the settlement's water.";hint="Find a copper ingot at the Siphon and ash salt at the Archive.";}
+  label(76,98,lead);label(76,118,hint,muted);
+  auto choices=councilChoices();
+  if(choices.empty())label(76,156,"No council business here right now.",muted);
+  // Shipped content exposes at most four simultaneous choices. Button and key share the same index map.
+  for(std::size_t row=0;row<choices.size()&&row<5;++row){
+   auto i=choices[row];const auto& o=session_.dialogue.options()[i];
+   button({76,150+row*31.f,648,27},std::to_string(row+1)+". "+o.label,[this,i]{choose(i);});
+  }
+  button({76,315,201,30},"Open trade / chest",[this]{open(Overlay::Inventory);});
+  label(76,356,"Council decisions are final. Use your journal for directions.",muted);
  }
  void journal(){
-  panel(tr("journal","Journal"));auto& v=session_.story;int stage=v.at("stage");
-  label(76,105,"THE RESONANT HALLS",gold);label(76,130,stage==0?"Speak to the artisan and choose a path.":stage==1?"Tune the resonator in the Resonant Halls; report back.":"Completed: the tonal network has awakened.");
-  label(76,170,"A MECHANIC'S REQUEST",gold);label(76,195,v.at("side")?"Completed: delivered two brass gears.":"Collect two brass gears and deliver them to the artisan.");
-  label(76,240,"Allegiance: "+std::string(v.at("allegiance")==1?"Research":v.at("allegiance")==-1?"Diplomacy":"Undecided"));
-  label(76,270,"Athletics "+std::to_string(session_.character.skill[0])+" / Alchemy "+std::to_string(session_.character.skill[1])+" / Mysticism "+std::to_string(session_.character.skill[2]),muted);
+  panel(tr("journal","Journal"));const auto& v=session_.story;const int stage=v.at("stage");
+  const char* objective[]={"Speak to a council artisan and choose a path.",
+   "Tune the Resonant Halls device and report there.",
+   "Ember Siphon: tune the eastern pump, then report at the entrance.",
+   "Archive of Two Voices: take the echo to the central reading court.",
+   "The final record has been sealed."};
+  label(76,99,"THE RESONANT HALLS",gold);label(76,121,objective[stage]);
+  const char* fate[]={"Seek two factions' trust for a joint charter.","The Guild keeps the tonal record.",
+   "The Delegation safeguards the record.","Both factions signed the open charter."};
+  label(76,143,fate[v.at("ending")],muted);
+  label(76,178,"REGIONAL REQUESTS",gold);
+  label(76,200,v.at("side")?"Workshop: gears delivered.":"Workshop: bring two gears to any council artisan.");
+  label(76,223,v.at("survey")?"Guild survey: crystal delivered.":"City of Brass: bring one crystal from the Ember Siphon chest.");
+  label(76,246,v.at("well")?"Ashland well: water restored.":"Ashland well: bring copper (Siphon chest) and salt (Archive chest).");
+  label(76,282,"STANDING",gold);
+  label(76,306,"Guild: "+std::to_string(session_.guildFavor())+"    Delegation: "+std::to_string(session_.envoyFavor())+
+   "    Path: "+(v.at("allegiance")==1?"Research":v.at("allegiance")==-1?"Diplomacy":"Undecided"));
+  label(76,338,"Athletics "+std::to_string(session_.character.skill[0])+" / Alchemy "+std::to_string(session_.character.skill[1])+" / Mysticism "+std::to_string(session_.character.skill[2]),muted);
  }
  void map(){
   panel(tr("map","World travel"));

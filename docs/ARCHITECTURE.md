@@ -1,4 +1,4 @@
-# Engine architecture (0.12.0)
+# Engine architecture (0.13.0)
 
 ```
 engine/
@@ -30,7 +30,7 @@ tests/           legacy and new regressions
 - World state is initialized for every region. All residents progress on the same integer game clock, even when a region is inactive. Maps are small and cached by value; large-world asynchronous streaming/eviction is not yet implemented.
 - Movement uses fixed 60 Hz simulation and collision substeps. UI overlays prevent movement; simulation continues during overlays.
 - Render and input are separate from save state. Textures are cached per renderer and freed before SDL renderer destruction.
-- Save format 2 includes pack identity, player, stable-ID inventory, every region's NPC state, containers, merchant, ground stock, actor, global time, magic, game story and technology. Restore uses a candidate session and commits only after validation. A temp file is written before the previous save is rotated to .bak. Save v1 import is not implemented.
+- Save format 3 includes pack identity, player, stable-ID inventory, every region's NPC state, containers, merchant, ground stock, actor, global time, magic, game story and technology. Restore uses a candidate session and commits only after validation. A temp file is written before the previous save is rotated to .bak. Session v2 imports use the four historical regions and initialize the new locations, shop stock and faction flags. New-format loads do not restock merchants. Save v1 import is not implemented.
 - Networking currently supports a fixed-size, little-endian, version-checked command packet and replay/tick-window validation. No transport, connection, server, client prediction or multiplayer gameplay exists yet.
 
 ## Extending the series

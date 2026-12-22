@@ -2,3 +2,5 @@ complex|The Resonant Halls|complex.map|bronze|80|80
 city|City of Brass|city.map|bronze|80|80
 settlement|Ashland Settlement|settlement.map|ash|80|80
 mountain|Red Mountain|mountain.map|volcanic|80|80
+siphon|Ember Siphon|siphon.map|volcanic|80|80
+archive|Archive of Two Voices|archive.map|bronze|80|80

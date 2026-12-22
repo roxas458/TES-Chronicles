@@ -58,3 +58,9 @@ Ralven|Scholar|Chimer Delegation|mountain
 Neryn|Scout|Chimer Delegation|mountain
 Tavel|Guard|Chimer Delegation|mountain
 Saren|Surveyor|Chimer Delegation|mountain
+Rethas|Pressure Keeper|Dwemer Guild|siphon
+Varyni|Water Carrier|Chimer Delegation|siphon
+Nchazil|Valve Setter|Dwemer Guild|siphon
+Merethi|Witness|Chimer Delegation|archive
+Bthalor|Record Keeper|Dwemer Guild|archive
+Tireni|Interpreter|Chimer Delegation|archive

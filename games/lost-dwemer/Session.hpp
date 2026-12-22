@@ -11,7 +11,7 @@ public:
  chronicles::Inventory bag;
  chronicles::Magic magic;
  chronicles::Dialogue dialogue;
- chronicles::Variables story{{"stage",0},{"allegiance",0},{"side",0}};
+ chronicles::Variables story{{"stage",0},{"allegiance",0},{"side",0},{"survey",0},{"well",0},{"ending",0}};
  chronicles::Vec2 player;
  std::vector<Technology> technologies;
  int facing=2;
@@ -24,6 +24,10 @@ public:
  void step(chronicles::Vec2 motion,bool allowMotion);
  bool near(float x,float y,float range=48)const;
  chronicles::Variables conditions()const;
+ int guildFavor()const;
+ int envoyFavor()const;
+ chronicles::Vec2 councilPosition()const;
+ chronicles::Vec2 resonatorPosition()const;
  bool choose(std::size_t option);
  bool save(const std::filesystem::path&,std::string& error)const;
  bool load(const std::filesystem::path&,std::string& error);
